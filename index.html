@@ -13,7 +13,7 @@
 
   #stage { position: relative; height: 23%; min-height: 110px; border-radius: 12px; overflow: hidden; background: #4a7c59 url(assets/background/battle_bg.png) center 62% / cover no-repeat; border: 3px solid #8b6340; box-shadow: inset 0 0 24px rgba(20,35,20,.45); }
   #gl { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-  #hpwrap { position: absolute; top: 6px; left: 8px; right: 8px; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  #hpwrap { position: absolute; top: 6px; left: 48px; right: 8px; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   #hpcol { flex: 0 1 62%; min-width: 0; }
   /* the fixed mute button sits in the top-right corner of the page; on a single-column (phone) layout that is on top of the stage, so the hearts sit just below it */
   @media (max-width: 699px), (orientation: portrait) { #statuscol { margin-top: 36px; } }
@@ -21,10 +21,13 @@
   #playername { font-size: 14px; font-weight: bold; color: #fff6dc; text-shadow: 0 1px 2px #000, 0 0 4px #000; margin-right: 6px; }
   #hplabel { font-size: 14px; font-weight: bold; color: #fff6dc; text-shadow: 0 1px 2px #000, 0 0 4px #000; margin-left: 4px; }
   #status { display: flex; align-items: center; gap: 4px; padding: 3px 8px; min-height: 28px; background: rgba(40,26,14,.6); border: 2px solid #8b6340; border-radius: 14px; }
-  #mute { position: fixed; top: 8px; right: 8px; z-index: 1000; width: 40px; height: 40px; border: 0; background: transparent url(assets/ui/sliced/icon_music_on.png) center / contain no-repeat; cursor: pointer; padding: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); transition: transform .1s, filter .1s; }
-  #mute:hover { filter: brightness(1.08) drop-shadow(0 2px 5px rgba(0,0,0,.6)); transform: scale(1.04); }
-  #mute:active { transform: scale(0.96); }
+  #mute, #backbtn { position: fixed; top: 8px; z-index: 1000; border: 0; background: transparent center / contain no-repeat; cursor: pointer; padding: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); transition: transform .1s, filter .1s; }
+  #mute { right: 8px; width: 40px; height: 40px; background-image: url(assets/ui/sliced/icon_music_on.png); }
+  #mute:hover, #backbtn:hover { filter: brightness(1.08) drop-shadow(0 2px 5px rgba(0,0,0,.6)); transform: scale(1.04); }
+  #mute:active, #backbtn:active { transform: scale(0.96); }
   #mute.muted { background-image: url(assets/ui/sliced/icon_music_off.png); }
+  #backbtn { left: 8px; width: 38px; height: 38px; background-image: url(assets/ui/sliced/btn_back.png); }
+  #backbtn.hidden { display: none; }
   #hearts, #shield { display: flex; gap: 1px; }
   #status img { height: 20px; width: auto; display: block; }
   .animalbtn .kind { font-size: 12px; opacity: .9; }
@@ -265,6 +268,9 @@
     #hpbar { height: 20px; }
     #hplabel { font-size: 12px; }
     #status img { height: 16px; }
+    #mute, #backbtn { width: 32px; height: 32px; top: 4px; }
+    #backbtn { left: 4px; }
+    #mute { right: 4px; }
     #title .steps, #title .howitems { font-size: 13px; padding: 6px 12px; gap: 4px; }
     #title .howitem img { width: 28px; height: 28px; }
     #title .howitem .hname { font-size: 13px; }
@@ -319,6 +325,7 @@
 
   /* ---- Level 2 extras: focus badge must not sit on the timer; food buttons stay on one line ---- */
   #focus { left: 10px !important; top: 46px !important; z-index: 2; white-space: nowrap; display: flex; align-items: center; }
+  #focus.hidden { display: none !important; }
   #focus img { height: 18px; width: auto; vertical-align: middle; margin-right: 5px; }
   #buttons .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; min-width: 0; }
   #buttons .btn img { height: 1.3em !important; width: auto; }
@@ -334,7 +341,7 @@
   }
   #rewards { display: flex; flex-direction: row; align-items: flex-start; justify-content: center; gap: 28px; }
   #rewards .reward { flex: 0 1 220px; }
-  #cake.hidden, #jala.hidden, #laksa.hidden, .reward.hidden { display: none; }
+  #cake.hidden, #jala.hidden, #laksa.hidden, .reward.hidden, #focus.hidden, .hidden { display: none !important; }
   #cake:disabled { opacity: .5; }
 </style>
 </head>
@@ -488,6 +495,7 @@
   <button class="btn go" id="retry">Try again</button>
 </div>
 
+<button id="backbtn" class="hidden" aria-label="Back to menu" title="Back to menu"></button>
 <button id="mute" aria-label="Mute" title="Sound on/off"></button>
 
 <script src="js/audio.js"></script>

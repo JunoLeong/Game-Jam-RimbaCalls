@@ -215,7 +215,18 @@
     b.disabled = S.busy || (!S.focusUntil && S.cakes <= 0) || !!S.focusUntil;
     $('caketxt').textContent = S.focusUntil ? 'Fokus!' : S.cakes > 0 ? 'Kek Lapis' : 'Habis';
   }
-  function endFocus() { clearInterval(S.focusId); S.focusId = null; S.focusUntil = 0; $('focus').classList.add('hidden'); renderCake(); syncFlicker(); }
+  function endFocus() {
+    clearInterval(S.focusId);
+    S.focusId = null;
+    S.focusUntil = 0;
+    const el = $('focus');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+    renderCake();
+    syncFlicker();
+  }
   function eatCake() {
     if (S.busy || S.focusUntil || S.cakes <= 0) return;
     S.cakes--; Sfx.play('stars3');
@@ -532,6 +543,7 @@
     $('reward2').classList.toggle('hidden', S.level < 2);
     if (S.level === 1) { S.cakes = 1; }
     else if (S.level >= 2) { S.jala = Math.max(1, S.jala + 1); S.laksa = Math.max(1, S.laksa + 1); renderItems(); } // rewards go into the pack for the next level
+    $('backbtn').classList.add('hidden');
     $('win').classList.add('hidden');
     $('settle').classList.remove('hidden');
     Sfx.play('stars3');
@@ -718,6 +730,7 @@
     rt.style.opacity = 0;
     if (S.lives <= 0) {
       S.busy = true;
+      $('backbtn').classList.add('hidden');
       const done = 100 - S.hp;
       $('loseprog').textContent = done > 0
         ? `You pushed Bos Tebang back ${done}% of the way. So close!`
@@ -785,6 +798,7 @@
       cards.appendChild(c);
     });
     $('win').classList.remove('hidden');
+    $('backbtn').classList.add('hidden');
     Sfx.duck(true);
     Sfx.play('win');
   }
@@ -942,6 +956,7 @@ const INTRO3 = [
   }
   function startGame() {
     $('intro').classList.add('hidden');
+    $('backbtn').classList.remove('hidden');
     resize();
     reset();
     if (S.level >= 3) say("Pertarungan terakhir! Perlu 85% ketepatan panggil haiwan!", "Final battle! Need 85% accuracy to summon animals!");
@@ -1038,7 +1053,31 @@ const INTRO3 = [
     fitIntroHeight();
     introIdx = 0; showIntroLine();
   };
-  $('retry').onclick = () => { Sfx.init(); Sfx.duck(false); Sfx.play('click'); $('lose').classList.add('hidden'); reset(); };
+  $('retry').onclick = () => { Sfx.init(); Sfx.duck(false); Sfx.play('click'); $('lose').classList.add('hidden'); $('backbtn').classList.remove('hidden'); reset(); };
+
+  function exitToMenu() {
+    Sfx.play('click');
+    clearInterval(S.timerId);
+    endFocus();
+    endStun();
+    S.busy = false;
+    S.drawing = false;
+    S.selected = null;
+    S.stroke = [];
+    if (stage) stage.reset();
+    $('backbtn').classList.add('hidden');
+    $('threat').classList.add('hidden');
+    if (skillToastTimer) { clearTimeout(skillToastTimer); skillToastTimer = null; }
+    const st = $('canvas-skill-toast');
+    if (st) { st.classList.remove('show'); st.classList.add('hidden'); }
+    $('title').classList.remove('hidden');
+    $('menumain').classList.remove('hidden');
+    $('menuopts').classList.add('hidden');
+    $('menuhow').classList.add('hidden');
+    $('menuskills').classList.add('hidden');
+  }
+  $('backbtn').onclick = exitToMenu;
+
   window.addEventListener('resize', resize);
   // The pad also changes size when other blocks change height (the dialogue grows or shrinks a line when an
   // animal is picked, which pushes the pad). Re-sync the canvas backing size whenever its own box changes,
