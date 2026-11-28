@@ -3,18 +3,22 @@
 (function (root) {
   const BASE = 'assets/';
   const FILES = {
-    bos: 'enemy/villain_bos_tebang.png',
-    excavator: 'enemy/excavator.png',
-    chainsaw: 'enemy/worker_chainsaw.png',
-    kenyalang: 'animals/summon_kenyalang.png',
-    harimaudahan: 'animals/summon_clouded_leopard.png',
-    orangutan: 'animals/summon_orangutan.png',
-    buaya: 'animals/summon_crocodile.png',
+    axe: 'enemy/worker_axe.png',
+    parang: 'enemy/worker_parang.png',
+    // the frightened running poses shown when the enemies are beaten (they face right, the stage flips them to run left)
+    run_axe: 'enemy/run_worker_axe.png',
+    run_parang: 'enemy/run_worker_parang.png',
+    kenyalang: 'animals and plant/summon_kenyalang.png',
+    harimaudahan: 'animals and plant/summon_clouded_leopard.png',
+    orangutan: 'animals and plant/summon_orangutan.png',
+    buaya: 'animals and plant/summon_crocodile.png',
     // black silhouettes for the selector buttons (don't reveal the animal before it is drawn)
     sil_kenyalang: 'kenyalang_silhouette.png',
     sil_harimaudahan: 'harimaudahan_silhouette.png',
     sil_orangutan: 'orangutan_silhouette.png',
     sil_buaya: 'buaya_silhouette.png',
+    rafflesia: 'animals and plant/Rafflesia.png',
+    sil_rafflesia: 'rafflesia_silhouette.png',
   };
   // Square crops (fractions of the source) used as portraits instead of cut-out sprites.
   const CROPS = { kak: { file: 'kak_ranger_portrait.png', x: 0.06, y: 0.06, size: 0.88 } }; // already a head-and-shoulders shot; trim the grey margin

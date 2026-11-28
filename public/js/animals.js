@@ -90,15 +90,10 @@
     ];
   }
 
-  // Rafflesia: five-petal flower drawn in one continuous stroke (rose curve)
-  function rafflesiaShape() {
-    const pts = [];
-    for (let i = 0; i <= 80; i++) {
-      const t = (i / 80) * 2 * Math.PI;
-      const r = 0.25 + 0.15 * Math.cos(5 * t);
-      pts.push({ x: 0.5 + r * Math.cos(t), y: 0.5 + r * Math.sin(t) });
-    }
-    return pts;
+  // Rafflesia: real silhouette extracted from jam-image art (see outlines.js), same as the animals.
+  // No symbol fallback on purpose: if outlines.js is missing this should fail loudly, not draw a wrong shape.
+  function rafflesiaOutline() {
+    return root.OUTLINES.rafflesia.map(([x, y]) => ({ x, y }));
   }
 
   // Orang Utan: real silhouette extracted from jam-image art (branch cropped off), see outlines.js.
@@ -119,34 +114,34 @@
       id: 'kenyalang', name: 'Kenyalang', en: 'Hornbill', emoji: '🐦',
       outline: hornbillOutline, hint: 'Trace the hornbill from its beak',
       call: 'Kenyalang, terbai!',
-      fact: 'Hornbills eat fruit and spread seeds across the forest. They are called the "gardeners of the rainforest".',
+      fact: "Sarawak is called the \"Land of the Hornbills\" and the Rhinoceros Hornbill on its state crest is so revered by the Iban, they hold a festival in its honour.",
     },
     {
-      id: 'harimaudahan', name: 'Harimau Dahan', short: 'Dahan', en: 'Clouded Leopard', emoji: '🐆', // short = label on the selector button
+      id: 'harimaudahan', name: 'Harimau Dahan', short: 'Dahan', en: 'Bornean Clouded Leopard', emoji: '🐆', // short = label on the selector button
       outline: cloudedLeopardOutline,
-      hint: 'Trace the clouded leopard from its head',
+      hint: 'Trace the Bornean clouded leopard from its head',
       call: 'Harimau Dahan, mari!',
-      fact: 'Sunda clouded leopards live only on Borneo and Sumatra. They are listed as Vulnerable, and forest loss is their main threat. In Sarawak they are fully protected. (Verify before release.)',
+      fact: "The Bornean clouded leopard has the longest canine teeth of any living cat relative to body size, longer even than a tiger's. For over 100 years, scientists thought it was the same species as the mainland clouded leopard. In 2006, DNA proved the clouded leopards of Borneo and Sumatra are a separate species.",
     },
     {
       id: 'orangutan', name: 'Orang Utan', en: 'Orangutan', emoji: '🦧',
       outline: orangutanOutline, fill: 'height', // tall + narrow: stretched to canvas height so scribbling can't fake it
       hint: 'Trace the orangutan from its raised hand',
       call: 'Orang Utan, mari!',
-      fact: '"Orang utan" means "person of the forest" in Malay.',
+      fact: "\"Orang Utan\" means \"person of the forest\" in Malay. Sarawak's Semenggoh Wildlife Centre has been rehabilitating rescued orangutans back into the wild since the 1970s.",
     },
     {
       id: 'buaya', name: 'Buaya', en: 'Crocodile', emoji: '🐊',
       outline: crocodileOutline, fill: 'width', // long and flat: scaled up to span the canvas width
       hint: 'Trace the crocodile from its snout',
       call: 'Buaya, mari!',
-      fact: 'Sarawak has saltwater crocodiles (Crocodylus porosus) living in its rivers and mangroves. Keep a safe distance and respect their home. (Verify before release.)',
+      fact: "In Sarawak, the saltwater crocodile is nicknamed \"Bujang Senang\", the happy bachelor. The largest one caught in Sarawak on record measured 5.7 metres, roughly the length of a pickup truck.",
     },
     {
       id: 'rafflesia', name: 'Rafflesia', en: 'Rafflesia', emoji: '🌺', type: 'plant',
-      shape: rafflesiaShape, hint: 'Draw a five-petal flower in one stroke',
+      outline: rafflesiaOutline, hint: 'Trace the five-petal Rafflesia from its top petal',
       call: 'Bunga Pakma, lindung!',
-      fact: 'Rafflesia tuan-mudae grows wild in Sarawak and is protected in Gunung Gading National Park. It has no leaves or roots and lives on a Tetrastigma vine. (Verify wording before release.)',
+      fact: "Rafflesia tuan-mudae has no leaves, stems, or roots. It lives invisibly inside a vine for years, then bursts open as the world's largest flower, blooming for just 5 to 7 days before rotting away.",
     },
   ];
 

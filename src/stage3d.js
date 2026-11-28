@@ -8,7 +8,12 @@ import {
 
 // Stage space: x in [-1, 1] * aspect, y in [-1, 1]. Camera is orthographic so sprites stay crisp.
 const H = 2;
-const ENEMY_X = { bos: -0.62, machine: -0.30, saw: 0.10 }; // fractions of half-width, left side
+const ENEMY_X2 = -0.12; // enemy2's position, as a fraction of half-width (left side)
+const ENEMY_GAP = 0.55; // enemy1 stands this far left of enemy2, in stage units, so the pair never squeezes together on a narrow stage
+const ENEMY_SCALE = 0.55; // shrink the enemies so the stage isn't crowded
+const ANIMAL_H = 0.52; // summoned animal's base height in stage units (stage is 2 tall); x0.7 / 1 / 1.25 by draw quality
+const FLEE_SECONDS = 2.2; // how long the beaten enemies take to run off screen (main.js waits a bit longer than this before the win screen)
+const ANIMAL_MAX_W = 0.62; // and its base width never exceeds this, so flat animals aren't huge
 
 export function createStage(host, spriteUrl) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -41,6 +46,21 @@ export function createStage(host, spriteUrl) {
     return (texCache[key] = t);
   }
 
+  // Pure-white copy of a loaded sprite (same alpha, every colour pixel turned white). Offsetting this behind the
+  // real sprite gives a clean sticker outline; offsetting the coloured sprite itself would just look like ghost layers.
+  function whiteOf(t) {
+    if (t.userData.white) return t.userData.white;
+    const img = t.image, c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    const w = new CanvasTexture(c);
+    w.colorSpace = SRGBColorSpace;
+    return (t.userData.white = w);
+  }
+
   // White sticker outline: the same sprite drawn 8 times offset around it (white, behind), then the real one.
   function outlined(key, height, flip) {
     const t = tex(key);
@@ -71,6 +91,7 @@ export function createStage(host, spriteUrl) {
     const px = 0.012; // outline thickness in stage units
     g.userData.main.scale.set(g.userData.flip ? -w : w, h, 1);
     g.userData.outline.forEach((m) => {
+      if (!m.userData.white) { m.material.map = whiteOf(t); m.material.needsUpdate = true; m.userData.white = true; }
       m.scale.set(g.userData.flip ? -w : w, h, 1);
       m.position.x = Math.cos(m.userData.angle) * px;
       m.position.y = Math.sin(m.userData.angle) * px;
@@ -89,10 +110,19 @@ export function createStage(host, spriteUrl) {
     g.userData.phase = Math.random() * 6;
     root.add(g);
     actors[id] = g;
+    // the frightened running pose: same spot, hidden until the enemy is beaten. The art faces right, so it is
+    // flipped to run left, away from the animals.
+    if (opts.runKey) {
+      const r = outlined(opts.runKey, height * (opts.runScale || 1), true);
+      r.visible = false;
+      r.userData.id = id + ':run'; r.userData.isRun = true; r.userData.owner = g;
+      root.add(r);
+      g.userData.run = r;
+    }
   }
-  addActor('machine', 'excavator', 1.05, ENEMY_X.machine, -0.88);
-  addActor('bos', 'bos', 1.5, ENEMY_X.bos, -0.95);
-  addActor('saw', 'chainsaw', 1.15, ENEMY_X.saw, -0.92);
+  // runScale: the running pose is drawn bigger in its picture than the standing one, so shrink it to match the standing height
+  addActor('enemy1', 'axe', 1.05 * ENEMY_SCALE, null, -0.88, { runKey: 'run_axe', runScale: 0.95 });
+  addActor('enemy2', 'parang', 1.15 * ENEMY_SCALE, ENEMY_X2, -0.92, { runKey: 'run_parang', runScale: 0.95 });
 
   const animal = new Group();
   animal.visible = false;
@@ -138,8 +168,12 @@ export function createStage(host, spriteUrl) {
     clock.last = now;
     fx.t += dt;
 
-    // size sprites once their textures have decoded
-    Object.values(actors).forEach((g) => { if (!g.userData.sized) g.userData.sized = sizeSprite(g); });
+    // size sprites once their textures have decoded (the hidden running poses too, so they are ready when needed)
+    Object.values(actors).forEach((g) => {
+      if (!g.userData.sized) g.userData.sized = sizeSprite(g);
+      const r = g.userData.run;
+      if (r && !r.userData.sized) r.userData.sized = sizeSprite(r);
+    });
 
     // parallax drift on the backdrop
     bg.position.x = Math.sin(fx.t * 0.25) * 0.03 * aspect;
@@ -148,27 +182,41 @@ export function createStage(host, spriteUrl) {
     for (const g of Object.values(actors)) {
       const u = g.userData;
       if (!u.sized) continue;
-      const baseX = u.xFrac * aspect;
+      const baseX = u.xFrac === null ? ENEMY_X2 * aspect - ENEMY_GAP : u.xFrac * aspect;
       let x = baseX, y = u.footY + u.height / 2, rot = 0, sx = 1, sy = 1;
-      if (u.id === 'bos') { // rants: leans and squashes in a short burst, then rests
-        const c = (fx.t % 2.4) / 2.4;
-        if (c < 0.5) { const s = Math.sin((c / 0.5) * Math.PI * 4); rot = -s * 0.05; sy = 1 - Math.abs(s) * 0.04; sx = 1 + Math.abs(s) * 0.03; }
-      } else if (u.id === 'saw') { rot = Math.sin(fx.t * 4.5 + u.phase) * 0.07; }
-      else if (u.id === 'machine') { x += Math.sin(fx.t * 40) * 0.003; y += Math.cos(fx.t * 47) * 0.003; rot = Math.sin(fx.t * 2.1) * 0.012; }
+      if (u.id === 'enemy2') { rot = Math.sin(fx.t * 4.5 + u.phase) * 0.07; } // parang worker sways gently
+      else if (u.id === 'enemy1') { rot = Math.sin(fx.t * 1.8 + u.phase) * 0.08; } // axe worker: barely-there slow rock
 
       // hit shake
-      if (fx.shake > 0) x += Math.sin(fx.t * 70) * 0.05 * (fx.shake / 0.4);
+      if (fx.shake > 0 && u.id !== 'enemy1') x += Math.sin(fx.t * 70) * 0.05 * (fx.shake / 0.4);
       // wind-up: lean back
       if (fx.windup > 0) { const k = ease(1 - fx.windup / 0.6); x -= 0.07 * k; rot += 0.1 * k; }
       // counterattack dash toward the player
       if (fx.strike > 0) { const k = Math.sin((1 - fx.strike / 0.5) * Math.PI); x += k * 1.3 * fx.strikeDir; }
-      // flee off screen to the left
-      if (fx.fleeing) { const k = ease(Math.min(1, fx.flee)); x -= k * 2.4; rot -= k * 0.35; }
+      // flee: switch to the frightened running pose and bolt off to the left (the two don't leave in perfect step)
+      const run = u.run && u.run.userData.sized ? u.run : null;
+      if (fx.fleeing && run) {
+        const delay = u.id === 'enemy2' ? 0 : 0.12;               // the parang worker is nearer the animals, so he bolts first
+        const t = Math.max(0, fx.flee - delay);
+        const k = Math.min(1, t / FLEE_SECONDS);
+        // accelerate away: slow start, then a sprint (ease-in), well past the left edge
+        const rx = baseX - k * k * (baseX + aspect + 1.4) - k * 0.1;
+        const bob = Math.abs(Math.sin(fx.t * 11 + u.phase)) * 0.045 * (t > 0 ? 1 : 0); // running bounce (slower steps to match the slower run)
+        g.visible = false;
+        run.visible = true;
+        run.position.set(rx, u.footY + run.userData.height / 2 + bob, 0);
+        run.rotation.z = 0;
+        run.children.forEach((m) => { m.material.opacity = 1; });
+        continue;
+      }
+      if (fx.fleeing) { const k = ease(Math.min(1, fx.flee)); x -= k * 2.4; rot -= k * 0.35; } // fallback: slide away
+      else { g.visible = true; if (u.run) u.run.visible = false; }
 
       g.position.set(x, y, 0);
       g.rotation.z = rot;
       g.scale.set(sx, sy, 1);
       g.children.forEach((m) => { m.material.opacity = fx.fleeing ? 1 - Math.min(1, fx.flee) : 1; });
+
     }
     if (fx.shake > 0) fx.shake = Math.max(0, fx.shake - dt);
     if (fx.windup > 0) fx.windup = Math.max(0, fx.windup - dt);
@@ -182,7 +230,9 @@ export function createStage(host, spriteUrl) {
       const k = Math.min(1, c.t / c.dur);
       animal.visible = true;
       animal.position.x = c.fromX + (c.toX - c.fromX) * ease(k);
-      animal.position.y = c.y + Math.sin(k * Math.PI) * 0.15;
+      // feet on the ground line (-0.9): centre = ground + half the animal's current height
+      const ah = animal.userData.h || ANIMAL_H;
+      animal.position.y = -0.9 + (ah * c.scale) / 2 + Math.sin(k * Math.PI) * 0.15;
       animal.scale.setScalar(c.scale);
       animal.children.forEach((m) => { m.material.opacity = 1; });
       if (k >= 1 && !c.landed) { c.landed = true; if (c.onLand) c.onLand(); }
@@ -213,12 +263,17 @@ export function createStage(host, spriteUrl) {
     const t = tex(key);
     if (!t) return;
     const apply = () => {
-      const h = 1.3, w = h * (t.image.width / t.image.height);
+      // size by height, but long flat animals (crocodile, clouded leopard) would then be twice as wide as the others,
+      // so cap the width too and shrink both together.
+      const ar = t.image.width / t.image.height;
+      let h = ANIMAL_H, w = h * ar;
+      if (w > ANIMAL_MAX_W) { w = ANIMAL_MAX_W; h = w / ar; }
+      animal.userData.h = h; // actual height, so the feet stay on the ground whatever the shape
       const m = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.02 }));
       m.scale.set(flip ? -w : w, h, 1);
       // soft white outline for the animal too
       for (let i = 0; i < 8; i++) {
-        const o = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.02 }));
+        const o = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: whiteOf(t), transparent: true, alphaTest: 0.02 }));
         const a = (i / 8) * Math.PI * 2;
         o.scale.copy(m.scale); o.position.set(Math.cos(a) * 0.012, Math.sin(a) * 0.012, -0.01);
         animal.add(o);
@@ -248,9 +303,9 @@ export function createStage(host, spriteUrl) {
     flee() { fx.fleeing = true; fx.flee = 0; },
     /** Animal appears at the right edge and charges the enemies. scale: 0.8 / 1.15 / 1.5 by quality. */
     summon(key, scale, onLand) {
-      setAnimal(key, true);
+      setAnimal(key, key !== 'rafflesia'); // the Rafflesia art is already drawn with its buds on the right (trailing as it enters leftward), so it must not be mirrored like the animals
       fx.fade = 0;
-      fx.charge = { t: 0, dur: 0.45, fromX: aspect * 0.82, toX: aspect * 0.02, y: -0.9 + (1.3 * scale) / 2, scale, onLand };
+      fx.charge = { t: 0, dur: 0.45, fromX: aspect * 0.82, toX: aspect * 0.02, y: -0.9 + (ANIMAL_H * scale) / 2, scale, onLand };
     },
     burst() {
       const pos = sparkGeo.attributes.position;

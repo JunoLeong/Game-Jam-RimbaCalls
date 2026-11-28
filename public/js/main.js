@@ -5,21 +5,26 @@
 
   // ---- tuning ----
   const MIN_SCORE = 0.4;                // recognizer score needed to accept the drawing
-  const DAMAGE = { 3: 30, 2: 20, 1: 10 }; // % of progress by star tier
-  const SCRIPTED = [];                  // rounds where Kak Ranger forces a specific animal (empty = free choice)
-  const SAFE_ROUNDS = 2;                // enemy does not counterattack during these first rounds
+  // Level 1 is a fixed easy script: attack, attack, DEFEND (the enemy strikes back and the shield blocks it), attack = win.
+  // Every attack takes the same 34% so exactly three attacks finish the enemy, however fast the player draws.
+  const DAMAGE = { 3: 34, 2: 34, 1: 34 }; // % of progress by star tier (same on purpose: 3 x 34 >= 100)
+  const SCRIPTED = [null, null, 'rafflesia']; // rounds where Kak Ranger forces a specific animal (null = free choice of any ATTACK animal)
+  const DEFEND_ROUND = 2;               // the one round where the enemy strikes back (0-based); it is answered by the Rafflesia shield
+  const SAFE_ROUNDS = 2;                // enemy does not counterattack before this round
   const TRACE_TOL = 14;                 // px (on a 400px canvas) that still counts as "on the outline"
   const TRACE_MIN_FIT = 0.7;            // share of ink that must lie on the outline
   const TRACE_MIN_COVER = 0.7;          // share of the outline that must be traced
   // Both gates are required: a weighted total alone lets a full-canvas scribble pass on coverage.
   const LIVES = 3;
+  const LOCKED = new Set(['orangutan', 'buaya']); // Level 1: these animals are not unlocked yet
+  const STUN_MIN = 25, STUN_MAX = 25;    // seconds the Rafflesia stench freezes the enemy; when it ends he strikes at once
   // Enemy counterattacks after every summon once the scripted tutorial rounds are over.
   // Animals (attack) damage the enemy; plants (defence) give shield charges that block counterattacks.
 
   // ---- state ----
   const S = {
     hp: 100, round: 0, selected: null, startTime: 0, stroke: [], drawing: false,
-    busy: false, used: new Set(), timerId: null, tries: 0, lives: LIVES, shield: 0,
+    busy: false, used: new Set(), log: [], timerId: null, tries: 0, lives: LIVES, shield: 0, stunUntil: 0, stunId: null, pendingStun: 0,
   };
 
   function renderStatus() {
@@ -63,26 +68,38 @@
       const b = document.createElement('div');
       b.className = 'animalbtn';
       b.id = 'btn-' + a.id;
-      const kind = a.type === 'plant' ? '🛡 defend' : '⚔ attack';
-      b.innerHTML = `<span class="em">${Sprites.img('sil_' + a.id, 'sil', a.emoji)}</span><span>${a.short || a.name}</span><span class="kind">${kind}</span>`;
+      const locked = LOCKED.has(a.id);
+      const kind = locked ? '🔒 locked' : a.type === 'plant' ? '💫 stun' : '⚔ attack';
+      if (locked) b.classList.add('locked');
+      // locked: same three rows as a normal card (so the button keeps its size), but only the lock and the word Locked
+      b.innerHTML = locked
+        ? `<span class="em">🔒</span><span>Locked</span><span class="kind">&nbsp;</span>`
+        : `<span class="em">${Sprites.img('sil_' + a.id, 'sil', a.emoji)}</span><span>${a.short || a.name}</span><span class="kind">${kind}</span>`;
       b.onclick = () => selectAnimal(a.id);
       el.appendChild(b);
     });
   }
 
+  // Which animals may be drawn this round. A scripted round allows only its animal; otherwise only the ATTACK animals,
+  // so nobody can draw the Rafflesia in round 1 and skip the lesson, or waste the last round on a shield.
+  const forcedId = () => (S.round < SCRIPTED.length ? SCRIPTED[S.round] : null);
+  const allowed = (a) => LOCKED.has(a.id) ? false : (forcedId() ? a.id === forcedId() : a.type !== 'plant');
+
   function refreshSelector() {
-    const forced = S.round < SCRIPTED.length ? SCRIPTED[S.round] : null;
+    const forced = forcedId();
     ANIMALS.forEach((a) => {
       const b = $('btn-' + a.id);
       b.classList.toggle('active', S.selected === a.id);
       b.classList.toggle('hint', !S.busy && !S.selected && !!forced && a.id === forced);
-      b.classList.toggle('disabled', S.busy || (forced && a.id !== forced));
+      b.classList.toggle('disabled', S.busy || !allowed(a));
     });
   }
 
   function selectAnimal(id) {
     if (S.busy) return;
+    if (!allowed(animalById(id))) return; // the script decides which animals are allowed this round, not just the button styling
     S.selected = id;
+    Sfx.play('select');
     S.stroke = [];
     S.startTime = performance.now();
     $('acc').textContent = '';
@@ -110,9 +127,8 @@
     if (S.busy) return;
     if (!S.selected) {
       // Don't ignore silently: tell the player to pick an animal first, and flash the buttons.
-      const forced = S.round < SCRIPTED.length ? SCRIPTED[S.round] : null;
       say('Pilih binatang dulu, baru lukis.', 'Pick an animal below first, then draw.');
-      ANIMALS.filter((a) => !forced || a.id === forced).forEach((a) => {
+      ANIMALS.filter(allowed).forEach((a) => {
         const b = $('btn-' + a.id);
         b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
       });
@@ -120,11 +136,13 @@
     }
     canvas.setPointerCapture(e.pointerId);
     S.drawing = true;
+    Sfx.penDown();
     S.stroke.push({ ...pos(e), brk: S.stroke.length > 0 }); // brk = new pen-down stroke
     redraw();
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!S.drawing) return;
+    Sfx.scratch();
     S.stroke.push(pos(e));
     redraw();
   });
@@ -249,6 +267,7 @@
     if (!ok) {
       S.tries++;
       $('acc').textContent = Math.round(score * 100) + '%';
+      Sfx.play('fail');
       say('Cuba lagi. Ikut garis ' + a.name + '.', 'Try again. Follow the ' + a.en + ' outline.');
       S.stroke = [];
       S.startTime = performance.now();
@@ -258,12 +277,49 @@
     summon(score, seconds);
   }
 
+  // Render the player's stroke onto a small offscreen canvas (cropped to the ink) and return a PNG data URL.
+  function snapshotStroke(stroke) {
+    if (!stroke.length) return '';
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    stroke.forEach((p) => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
+    const m = 8, w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), k = Math.min(1, 200 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * k + m * 2); c.height = Math.ceil(h * k + m * 2);
+    const g = c.getContext('2d');
+    g.fillStyle = '#f0e6c8'; g.fillRect(0, 0, c.width, c.height);
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#8b1a1a'; g.lineWidth = 5 * Math.max(k, .6);
+    g.beginPath();
+    stroke.forEach((p, i) => {
+      const x = (p.x - x0) * k + m, y = (p.y - y0) * k + m;
+      if (i === 0 || p.brk) g.moveTo(x, y); else g.lineTo(x, y);
+    });
+    g.stroke();
+    return c.toDataURL('image/png');
+  }
+
+  function showSettlement() {
+    const box = $('summary');
+    box.innerHTML = '';
+    S.log.forEach((e) => {
+      const a = animalById(e.id);
+      const row = document.createElement('div');
+      row.className = 'srow';
+      row.innerHTML = `<img class="drawn" src="${e.img}" alt="">
+        <div><b>${a.name}</b> (${a.en})<br><span class="stars t${tier(e.seconds)}">${'✨'.repeat(tier(e.seconds))}</span> <span class="secs">${e.seconds.toFixed(1)}s</span><br>${e.type === 'plant' ? 'Stun' : 'Attack'}</div>`;
+      box.appendChild(row);
+    });
+    $('win').classList.add('hidden');
+    $('settle').classList.remove('hidden');
+    Sfx.play('stars3');
+  }
+
   // ---- summon ----
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function summon(score, seconds) {
     S.busy = true;
     clearInterval(S.timerId);
+    if (S.stunUntil) endStun(); // drawn in time: the enemy never gets his strike
     $('threat').classList.add('hidden');
     refreshSelector();
     const a = animalById(S.selected);
@@ -271,10 +327,12 @@
     const q = quality(score);
     $('acc').textContent = Math.round(score * 100) + '%';
     S.used.add(a.id);
+    S.log.push({ id: a.id, seconds, type: a.type, img: snapshotStroke(S.stroke) });
 
     // 1. glowing trace back along the drawn path
     $('memanggil').style.opacity = 1;
     say(a.call, 'Summoning the ' + a.en + '...');
+    Sfx.play('trace');
     const pts = S.stroke.slice();
     const steps = 30;
     for (let i = 2; i <= steps; i++) {
@@ -288,34 +346,31 @@
     // 2. animal bursts out and charges the enemy
     const scale = q === 'adult' ? 1.25 : q === 'normal' ? 1 : 0.7;
     if (stage) stage.summon(a.id, scale); // three.js: the animal runs in from the right
+    Sfx.play('cry_' + a.id);
     await sleep(500);
 
     // 3. effect: animals hurt the enemy, plants raise a shield
     const rt = $('ratetxt');
     const praise = ['', '✨ Cuba lebih laju!', '✨✨ Bagus!', '✨✨✨ Hebat!'][stars];
     if (a.type === 'plant') {
-      const charges = stars === 3 ? 2 : 1;
-      S.shield = Math.min(3, S.shield + charges);
-      renderStatus();
-      rt.textContent = praise + `  🛡 +${charges}`;
+      const secs = STUN_MIN + Math.random() * (STUN_MAX - STUN_MIN);
+      rt.textContent = `💫 Busuk! Stunned ${secs.toFixed(0)}s`;
+      if (stage) stage.shake();
+      Sfx.play('stink');
+      S.pendingStun = secs;
     } else {
       const dmg = DAMAGE[stars];
       S.hp = Math.max(0, S.hp - dmg);
       setHp(S.hp);
       if (stage) { stage.shake(); stage.burst(); }
+      Sfx.play('hit');
       rt.textContent = praise + `  -${dmg}%`;
     }
+    Sfx.play('stars' + stars);
     rt.style.opacity = 1;
     await sleep(900);
     rt.style.opacity = 0;
     if (stage) stage.fadeAnimal();
-
-    // 3b. enemy counterattack (not during the scripted tutorial rounds, not if already beaten)
-    const counter = S.round >= SAFE_ROUNDS && S.hp > 0;
-    if (counter) {
-      const lost = await enemyAttack();
-      if (lost) return;
-    }
 
     // 4. next round or victory
     S.round++;
@@ -330,6 +385,47 @@
     }
     S.busy = false;
     nextRoundPrompt();
+    if (S.pendingStun) { startStun(S.pendingStun); S.pendingStun = 0; }
+    refreshSelector();
+    redraw();
+  }
+
+  // ---- stun: the enemy is frozen by the stench. Draw an attack before it wears off, or he strikes immediately. ----
+  function endStun() { clearInterval(S.stunId); S.stunId = null; S.stunUntil = 0; Sfx.tension(false); }
+  function startStun(secs) {
+    endStun();
+    S.stunUntil = performance.now() + secs * 1000;
+    S.lastTick = 0;
+    Sfx.tension(true);
+    Sfx.play('stundizzy');
+    const el = $('threat');
+    const tick = () => {
+      const left = (S.stunUntil - performance.now()) / 1000;
+      if (left <= 0) { wake(); return; }
+      const sec = Math.ceil(left);
+      if (left <= 5 && sec !== S.lastTick) { S.lastTick = sec; Sfx.play(sec <= 2 ? 'tickfast' : 'tick'); }
+      el.classList.remove('hidden'); el.classList.add('soft');
+      $('threattxt').textContent = `💫 Stunned! Draw now: ${left.toFixed(1)}s`;
+    };
+    S.stunId = setInterval(tick, 100);
+    tick();
+    say('Dia pengsan kena bau! Lukis binatang cepat-cepat!', 'He is stunned by the stench! Draw an animal quickly, before he wakes!');
+  }
+  async function wake() {
+    endStun();
+    if (S.busy) return;
+    S.busy = true; S.drawing = false;
+    Sfx.play('wake');
+    $('threat').classList.add('hidden');
+    clearInterval(S.timerId);
+    S.selected = null; S.stroke = [];
+    ctx.clearRect(0, 0, W(), H());
+    refreshSelector();
+    const lost = await enemyAttack();
+    if (lost) return;
+    S.busy = false;
+    $('timer').textContent = '0.0s';
+    say('Dia dah sedar! Lukis binatang untuk serang.', 'He woke up! Pick an animal and attack.');
     refreshSelector();
     redraw();
   }
@@ -340,15 +436,19 @@
     say('Bos Tebang serang balik!', 'Bos Tebang strikes back!');
     // wind-up so the hit never comes out of nowhere
     if (stage) stage.windup();
+    Sfx.play('windup');
     await sleep(650);
     if (stage) stage.strike();
+    Sfx.play('strike');
     await sleep(300);
     if (S.shield > 0) {
       S.shield--;
       rt.textContent = '🛡 Blocked!';
+      Sfx.play('block');
     } else {
       S.lives--;
       rt.textContent = '💥 Aduh! -1 ❤️';
+      Sfx.play('hurt');
       document.getElementById('stage').classList.remove('shake');
       void document.getElementById('stage').offsetWidth;
       document.getElementById('stage').classList.add('shake');
@@ -364,6 +464,8 @@
         ? `You pushed Bos Tebang back ${done}% of the way. So close!`
         : 'Bos Tebang is still standing. Try an animal next time!';
       $('lose').classList.remove('hidden');
+      Sfx.duck(true);
+      Sfx.play('lose');
       return true;
     }
     return false;
@@ -373,37 +475,36 @@
   // so there is still a chance to draw the plant for a shield first.
   function updateThreat() {
     const el = $('threat');
-    const strike = S.round >= SAFE_ROUNDS && S.hp > 0;
-    const warnSoon = S.round === SAFE_ROUNDS - 1 && S.hp > 0;
+    const strike = S.round === DEFEND_ROUND && S.hp > 0;        // this round ends with the enemy striking back
+    const warnSoon = S.round === DEFEND_ROUND - 1 && S.hp > 0;  // the round before: he is getting ready
+    if (S.stunUntil) return; // the stun countdown owns this banner
     el.classList.toggle('hidden', !(strike || warnSoon));
     el.classList.toggle('soft', !strike);
-    $('threattxt').textContent = strike
-      ? (S.shield > 0 ? 'Strike next! Shield ready ✔' : 'Strike next!')
-      : 'He is getting ready...';
+    $('threattxt').textContent = strike ? 'Stun him with the Rafflesia!' : 'He is getting ready...';
   }
 
   function nextRoundPrompt() {
     updateThreat();
-    const forced = S.round < SCRIPTED.length ? animalById(SCRIPTED[S.round]) : null;
-    if (forced) {
-      say('Sekarang, panggil ' + forced.name + '!', 'Now, call the ' + forced.en + '!');
-    } else if (S.round === SAFE_ROUNDS) {
-      // explain the counterattack once, when it first becomes possible
-      say('Awas! Bos Tebang akan serang lepas ni. Rafflesia boleh lindung kamu.',
-          'Watch out! Bos Tebang now strikes back after each summon. The Rafflesia can shield you.');
-    } else if (S.round > SAFE_ROUNDS && S.shield === 0 && S.lives === 1) {
-      // only nag again when it matters: no shield and one heart left
-      say('Hati-hati! Tinggal satu nyawa. Lukis Rafflesia untuk lindung!',
-          'Careful! One heart left. Draw the Rafflesia for a shield!');
+    const forced = forcedId() ? animalById(forcedId()) : null;
+    if (S.round === DEFEND_ROUND && forced) {
+      // the lesson: the enemy is about to strike back, so this round is DEFENCE
+      say('Awas! Lukis ' + forced.name + ' untuk pengsankan Bos Tebang!',
+          'Watch out! Draw the ' + forced.en + ' to stun Bos Tebang with its stench, then attack before he wakes!');
+    } else if (S.stunUntil || S.pendingStun) {
+      // the stun countdown handles the message
+    } else if (S.round > DEFEND_ROUND) {
+      say('Sekarang! Satu serangan lagi, tewaskan Bos Tebang!', 'Now! One more attack and Bos Tebang is done!');
+    } else if (S.round === 0) {
+      say('Pilih binatang untuk menyerang, lepas tu lukis!', 'Pick an animal to attack, then draw it!');
     } else {
-      say('Pilih binatang, kamu yang tentukan.', 'Your choice, pick any animal.');
+      say('Bagus! Serang lagi, pilih binatang.', 'Nice! Attack again, pick an animal.');
     }
   }
 
   async function victory() {
     if (stage) stage.flee();
     say('Mereka lari! Hutan selamat.', 'They are running away! The forest is safe.');
-    await sleep(1400);
+    await sleep(2600); // let them finish running off screen (stage3d FLEE_SECONDS = 2.2s + the second runner's small head start delay)
     const cards = $('cards');
     cards.innerHTML = '';
     ANIMALS.filter((a) => S.used.has(a.id)).forEach((a) => {
@@ -414,12 +515,14 @@
       cards.appendChild(c);
     });
     $('win').classList.remove('hidden');
+    Sfx.duck(true);
+    Sfx.play('win');
   }
 
   // ---- lifecycle ----
   function reset() {
-    S.hp = 100; S.round = 0; S.selected = null; S.stroke = []; S.busy = false; S.used = new Set();
-    S.lives = LIVES; S.shield = 0;
+    S.hp = 100; S.round = 0; S.selected = null; S.stroke = []; S.busy = false; S.used = new Set(); S.log = [];
+    S.lives = LIVES; S.shield = 0; S.pendingStun = 0; endStun();
     renderStatus();
     clearInterval(S.timerId);
     setHp(100);
@@ -431,18 +534,75 @@
     redraw();
   }
 
-  $('clear').onclick = () => { if (!S.busy) { S.stroke = []; redraw(); } };
-  $('done').onclick = done;
-  $('start').onclick = () => {
-    $('title').classList.add('hidden');
+  $('clear').onclick = () => { if (!S.busy) { Sfx.play('clear'); S.stroke = []; redraw(); } };
+  $('done').onclick = () => { if (!S.busy) Sfx.play('hah'); done(); };
+  $('howbtn').onclick = () => { Sfx.init(); Sfx.play('click'); $('menumain').classList.add('hidden'); $('menuhow').classList.remove('hidden'); };
+  $('howback').onclick = () => { Sfx.play('click'); $('menuhow').classList.add('hidden'); $('menumain').classList.remove('hidden'); };
+  $('skillsbtn').onclick = () => { Sfx.init(); Sfx.play('click'); $('menumain').classList.add('hidden'); $('menuskills').classList.remove('hidden'); };
+  $('skillsback').onclick = () => { Sfx.play('click'); $('menuskills').classList.add('hidden'); $('menumain').classList.remove('hidden'); };
+  // ---- opening dialogue (after Start) ----
+  const INTRO = [
+    { bm: '"Adi\'... kau boleh dengar tak? Rimba kita dalam bahaya."', en: '(Can you hear it? Our forest is in danger.)' },
+    { en: '"Bos Tebang and his crew are moving in. Chain saws. Excavators. They won\'t stop."' },
+    { en: '"But the forest has its own magic. Draw the animals, really draw them, and they will come to life."' },
+    { en: '"Kenyalang will strike from the sky. Harimau Dahan will leap from the shadows. Even Rafflesia has its ways."' },
+    { en: '"You are the last guardian, Adi\'. Rimba calls."' },
+  ];
+  let introIdx = 0;
+  // Size the text area to the longest page once, so the box doesn't jump between pages but has no dead space.
+  const introHtml = (l) => (l.bm ? `<div class="bm">${l.bm}</div>` : '') + (l.en ? `<div class="en">${l.en}</div>` : '') + (l.big ? `<div class="big">${l.big}</div>` : '');
+  function fitIntroHeight() {
+    const el = $('introline');
+    el.style.minHeight = '0';
+    let max = 0;
+    INTRO.forEach((l) => {
+      el.innerHTML = introHtml(l);
+      max = Math.max(max, el.offsetHeight);
+    });
+    el.style.minHeight = max + 'px';
+  }
+  function showIntroLine() {
+    const l = INTRO[introIdx], el = $('introline');
+    el.innerHTML = introHtml(l);
+    el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade');
+    $('introdots').textContent = INTRO.map((_, i) => (i === introIdx ? '●' : '○')).join('');
+    $('intronext').textContent = introIdx === INTRO.length - 1 ? 'Begin' : 'Next';
+  }
+  function startGame() {
+    $('intro').classList.add('hidden');
     resize();
     reset();
-    say('[Penjaga]... Bos Tebang udah masuk hutan kitak. Pilih binatang yang kamu mahu, lepas tu lukis!',
-        'Guardian... Bos Tebang has entered our forest. Pick any animal you like below, then draw it!');
+    say('Adi\'... Bos Tebang udah masuk hutan kitak. Pilih binatang untuk menyerang, lepas tu lukis!',
+        'Adi\'... Bos Tebang has entered our forest. Pick an animal to attack, then draw it!');
+  }
+  function introNext() {
+    Sfx.play('click');
+    if (introIdx >= INTRO.length - 1) { startGame(); return; }
+    introIdx++; showIntroLine();
+  }
+  $('intronext').onclick = introNext;
+  $('introline').onclick = introNext;
+  $('introskip').onclick = () => { Sfx.play('click'); startGame(); };
+
+  $('start').onclick = () => {
+    Sfx.init(); Sfx.play('click'); Sfx.startAmbience(); // audio can only start from a user gesture
+    $('title').classList.add('hidden');
+    $('intro').classList.remove('hidden');
+    fitIntroHeight();
+    introIdx = 0; showIntroLine();
   };
-  $('replay').onclick = () => { $('win').classList.add('hidden'); reset(); };
-  $('retry').onclick = () => { $('lose').classList.add('hidden'); reset(); };
+  $('tosettle').onclick = () => { Sfx.play('click'); showSettlement(); };
+  // No level 2 yet: Next level restarts from the first level for now.
+  $('nextlevel').onclick = () => { Sfx.duck(false); Sfx.play('click'); $('settle').classList.add('hidden'); reset(); };
+  $('retry').onclick = () => { Sfx.init(); Sfx.duck(false); Sfx.play('click'); $('lose').classList.add('hidden'); reset(); };
   window.addEventListener('resize', resize);
+  // The pad also changes size when other blocks change height (the dialogue grows or shrinks a line when an
+  // animal is picked, which pushes the pad). Re-sync the canvas backing size whenever its own box changes,
+  // otherwise the dotted guide is drawn for the old size and then jumps.
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (Math.round(r.width * dpr) !== canvas.width || Math.round(r.height * dpr) !== canvas.height) resize();
+  }).observe(canvas);
 
   // three.js stage. The module loads after this script, so wait for it; sprites must be cut out first too.
   let stage = null, spritesReady = false;

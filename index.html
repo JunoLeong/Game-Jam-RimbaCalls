@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Forest Guardian - Level 1 Prototype</title>
+<title>Rimba Calls</title>
 <style>
   /* Patrick Hand (SIL OFL 1.1), bundled locally so it works offline inside GamePix. Single weight, so bold is switched off below. */
   @font-face { font-family: "Patrick Hand"; src: url(fonts/PatrickHand-latin.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
@@ -17,6 +17,7 @@
   #hpcol { flex: 0 1 62%; min-width: 0; }
   #hplabel { font-size: 14px; font-weight: bold; color: #fff6dc; text-shadow: 0 1px 2px #000, 0 0 4px #000; margin-left: 4px; }
   #status { display: flex; align-items: center; gap: 4px; padding: 3px 8px; min-height: 28px; background: rgba(40,26,14,.6); border: 2px solid #8b6340; border-radius: 14px; }
+  #mute { position: fixed; top: 8px; right: 8px; z-index: 1000; width: 36px; height: 36px; border-radius: 50%; border: 2px solid #8b6340; background: rgba(40,26,14,.75); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
   #hearts, #shield { display: flex; gap: 1px; }
   #status img { height: 20px; width: auto; display: block; }
   .animalbtn .kind { font-size: 12px; opacity: .9; }
@@ -57,6 +58,8 @@
   .animalbtn { transition: transform .12s, box-shadow .12s; }
   .animalbtn.active { background-image: url(assets/ui/sliced/slot_selected.png); color: #ffe9a0; transform: translateY(-2px); filter: drop-shadow(0 0 6px #ffd25a); }
   .animalbtn.disabled { background-image: url(assets/ui/sliced/slot_disabled.png); opacity: .6; pointer-events: none; }
+  .animalbtn.locked { background-image: url(assets/ui/sliced/slot_normal.png); opacity: 1; } /* wood slot, not the grey disabled art */
+  .animalbtn.locked .em { font-size: 28px; }
   .animalbtn.flash { animation: flash .6s 2; }
   @keyframes flash { 0%,100% { box-shadow: none; transform: scale(1) } 50% { box-shadow: 0 0 14px 4px #ffd25a; transform: scale(1.08) } }
   .animalbtn.hint:not(.disabled):not(.active) { filter: drop-shadow(0 0 6px #ffd25a); }
@@ -97,6 +100,69 @@
   .card b { color: #8b1a1a; }
   .card::after { content: ""; display: block; clear: both; }
   .card .cardimg { width: 100%; height: 100%; object-fit: contain; }
+  #title { background: #1e2d1e; overflow: hidden; }
+  #title .menubg { position: absolute; inset: 0; background: linear-gradient(rgba(10,20,10,.35), rgba(10,20,10,.8)), url(assets/background/battle_bg.png) center 62% / cover no-repeat; animation: bgdrift 18s ease-in-out infinite alternate; }
+  @keyframes bgdrift { from { transform: scale(1.05) translateX(-1.5%) } to { transform: scale(1.12) translateX(1.5%) } }
+  #title .menucontent { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; animation: menuin .7s ease-out both; }
+  #title .menucontent.hidden { display: none; }
+  @keyframes menuin { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+  #title .menucards { display: flex; flex-direction: column; gap: 6px; width: min(86vw, 320px); margin-top: 4px; }
+  #title .menucards .animalbtn { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 18px; opacity: .8; font-size: 17px; }
+  #title .menucards .animalbtn .em { height: auto; width: 32px; justify-content: center; }
+  #title .menucards .animalbtn .kind { display: block; margin-left: auto; font-size: 14px; }
+  #title .hero { height: min(26vh, 200px); width: auto; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); animation: floaty 3s ease-in-out infinite; }
+  #title .logo { font-size: clamp(40px, 9vh, 68px); line-height: 1; color: #ffd25a; text-shadow: 0 3px 0 #8b3a12, 0 0 18px rgba(255,180,0,.55), 0 4px 10px #000; animation: logoglow 2.6s ease-in-out infinite; }
+  @keyframes logoglow { 0%,100% { text-shadow: 0 3px 0 #8b3a12, 0 0 12px rgba(255,180,0,.35), 0 4px 10px #000 } 50% { text-shadow: 0 3px 0 #8b3a12, 0 0 26px rgba(255,200,60,.9), 0 4px 10px #000 } }
+  #title .tag { font-size: 19px; color: #fff6dc; text-shadow: 0 2px 4px #000; }
+  #title .lvl { font-size: 15px; color: #ffe9a0; opacity: .85; text-shadow: 0 1px 3px #000; }
+  #title button.btn { min-width: 200px; }
+  #title .steps { text-align: left; max-width: 400px; margin: 0; padding: 14px 18px 14px 36px; font-size: 17px; line-height: 1.35; background: rgba(40,26,14,.8); border: 2px solid #8b6340; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+  #title .steps b { color: #ffd25a; }
+  .leaf { position: absolute; z-index: 1; top: -40px; font-size: 26px; opacity: .7; animation: leaffall 11s linear infinite; pointer-events: none; }
+  .leaf.l1 { left: 12%; animation-delay: 0s } .leaf.l2 { left: 38%; animation-delay: 3.5s; font-size: 20px } .leaf.l3 { left: 63%; animation-delay: 6s } .leaf.l4 { left: 86%; animation-delay: 8.5s; font-size: 22px }
+  @keyframes leaffall { from { transform: translate(0,0) rotate(0) } 50% { transform: translate(30px, 50vh) rotate(180deg) } to { transform: translate(-20px, 105vh) rotate(360deg) } }
+  #intro { background: #1e2d1e; overflow: hidden; justify-content: flex-end; padding-bottom: 6vh; }
+  #intro .menubg { position: absolute; inset: 0; background: linear-gradient(rgba(5,12,5,.5), rgba(5,12,5,.85)), url(assets/background/battle_bg.png) center 62% / cover no-repeat; animation: bgdrift 18s ease-in-out infinite alternate; }
+  .introbox { position: relative; z-index: 2; flex: 1; min-width: 0; max-width: 440px; margin-bottom: 4px; color: #3b2616; text-align: left; font-size: 19px; padding: 14px 22px; border: solid transparent; border-width: 18px 24px; border-image: url(assets/ui/sliced/dialogue_box_no_avatar.png) 60 70 60 70 fill / 18px 28px 16px 26px stretch; animation: menuin .6s ease-out both; }
+  .introbox .who { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .introbox .av { position: relative; width: 62px; height: 61px; flex: none; }
+  .introbox .av .face { position: absolute; z-index: 1; left: 12.6%; top: 12.8%; width: 74.2%; height: 73.7%; overflow: hidden; border-radius: 4px; background: #f3e9cf; }
+  .introbox .av .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .introbox .av .frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .introbox .nm { color: #8b1a1a; font-size: 20px; }
+  .introrow { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: center; gap: 4px; width: min(96vw, 640px); }
+  .introhero { height: min(46vh, 340px); width: auto; flex: none; margin-bottom: -6px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); animation: menuin .6s ease-out both; }
+  /* narrow / portrait screens: the figure stands above the box instead of beside it, so the box keeps its full width */
+  @media (max-width: 560px), (orientation: portrait) and (max-width: 700px) {
+    .introrow { flex-direction: column; align-items: center; gap: 0; width: 100%; }
+    .introhero { height: min(34vh, 300px); margin: 0 0 -10px; }
+    .introbox { flex: none; width: min(94vw, 440px); max-width: none; margin-bottom: 0; }
+  }
+  .introbox .line { min-height: 0; line-height: 1.3; cursor: pointer; }
+  .introbox .line .bm { font-weight: bold; margin-bottom: 6px; }
+  .introbox .line .en { font-style: italic; opacity: .8; font-size: 17px; }
+  .introbox .line .big { font-size: 22px; font-weight: bold; color: #8b1a1a; text-align: center; margin-top: 10px; }
+  .introbox .line.fade { animation: linein .45s ease-out both; }
+  @keyframes linein { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+  .introfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #8b6340; }
+  .introfoot .btn { min-width: 110px !important; font-size: 18px; padding: 6px 14px 7px; }
+  .introfoot .skip { background: none; border: 0; color: #6b4423; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; opacity: .7; }
+  .introfoot .dots { color: #8b6340; letter-spacing: 3px; font-size: 14px; }
+  .reward { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .reward::before { content: ""; position: absolute; top: 50%; left: 50%; width: 260px; height: 260px; margin: -150px 0 0 -130px; background: radial-gradient(circle, rgba(255,214,90,.75) 0%, rgba(255,190,60,.3) 40%, transparent 70%); animation: glowpulse 1.8s ease-in-out infinite; z-index: 0; }
+  .reward img { position: relative; z-index: 1; width: 120px; height: auto; max-height: 120px; object-fit: contain; animation: rewardpop .8s cubic-bezier(.2,1.6,.4,1) both, floaty 2.4s ease-in-out .8s infinite; filter: drop-shadow(0 0 14px #ffd25a) drop-shadow(0 0 28px #ffb400); }
+  .reward .rname { position: relative; z-index: 1; color: #ffd25a; font-size: 22px; font-weight: bold; text-shadow: 0 0 10px #ffb400; }
+  .reward .rsub { position: relative; z-index: 1; font-size: 17px; font-style: italic; color: #fff6dc; text-shadow: 0 1px 3px #000; }
+  @keyframes glowpulse { 0%,100% { opacity: .6; transform: scale(.9) } 50% { opacity: 1; transform: scale(1.1) } }
+  @keyframes rewardpop { from { transform: scale(0) rotate(-20deg); opacity: 0 } to { transform: scale(1) rotate(0); opacity: 1 } }
+  @keyframes floaty { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+  #summary { display: flex; flex-direction: column; gap: 6px; }
+  .srow { display: flex; align-items: center; gap: 10px; color: #3b2616; text-align: left; min-width: 280px; max-width: 420px; border: solid transparent; border-width: 16px 20px; border-image: url(assets/ui/sliced/btn_normal.png) 34 40 fill / 16px 20px stretch; padding: 0 4px; font-size: 16px; }
+  .srow .drawn { width: 72px; height: 72px; flex: none; background: #f0e6c8; border: 2px solid #8b6340; border-radius: 8px; object-fit: contain; }
+  .srow b { color: #8b1a1a; }
+  .srow .stars { font-size: 18px; letter-spacing: 1px; }
+  .srow .stars.t1 { filter: grayscale(1) opacity(.7); }
+  .srow .secs { color: #6b3d0c; font-weight: bold; }
   #lose { background: rgba(25, 18, 12, .88); }
   #lose h1 { font-size: 30px; text-shadow: 0 2px 4px #000; }
   .loseprog { font-weight: bold; color: #ffe9a0; }
@@ -112,6 +178,66 @@
   .losebox .tip img { height: 34px; width: auto; flex: none; }
   .losebox .tip b { color: #8b1a1a; }
   #debug { position: fixed; bottom: 2px; left: 4px; font-size: 10px; opacity: .6; }
+
+  /* ---- Responsive ---- */
+  /* Safe areas (notched phones) */
+  #app { padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+  .overlay { overflow-y: auto; }
+  html, body { height: 100dvh; }
+
+  /* Tall phones / tablets in portrait: give the stage more room */
+  @media (orientation: portrait) and (min-height: 760px) { #stage { height: 32%; } }
+
+  /* Landscape (laptop, desktop, phone on its side): stage on the left, controls on the right */
+  @media (orientation: landscape) and (min-width: 700px) {
+    html, body { font-size: clamp(15px, 1.9vh, 22px); }
+    /* near-4:3 screens (iPad): cap the height at 62% of the width so the two blocks don't become tall thin strips; centred vertically. Wide screens are unaffected (min() picks 100%). */
+    #app { max-width: 1400px; height: min(100%, calc(min(100vw, 1400px) * 0.62)); position: relative; top: calc((100% - min(100%, calc(min(100vw, 1400px) * 0.62))) / 2); display: grid; grid-template-columns: min(58%, calc((100dvh - 24px) * 1.25)) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    /* two blocks: the stage fills the full height of the left column, exactly as tall as all the controls on the right (background is cover-cropped) */
+    #stage { grid-column: 1; grid-row: 1 / 5; height: auto; min-height: 0; aspect-ratio: auto; align-self: stretch; }
+    #dialogrow { grid-column: 2; grid-row: 1; }
+    #selector { grid-column: 2; grid-row: 2; }
+    #canvaswrap { grid-column: 2; grid-row: 3; }
+    #buttons { grid-column: 2; grid-row: 4; align-self: stretch; }
+    #canvasbox { width: 78%; height: 88%; } /* smaller drawing pad, centred in its column */
+    #buttons .btn { font-size: 1.2rem; }
+    #hplabel { font-size: 1rem; }
+    /* fixed height: the line changes length (long intro, shorter hints), and a changing height pushed the drawing pad up and down */
+    #dialog { font-size: 1.05rem; height: 9.4em; min-height: 0; overflow: hidden; }
+    #dialog .en { font-size: 1rem; }
+    /* narrower right column (iPad, small laptops): smaller text so the longest line still fits in 4 lines */
+    @media (max-width: 1150px) { #dialog { font-size: .92rem; } #dialog .en { font-size: .88rem; } }
+    #threat { font-size: 1.05rem; }
+    #ratetxt { font-size: 2rem; }
+    .animalbtn { font-size: 1rem; }
+    .animalbtn .em { height: 44px; }
+    #acc, #timer { font-size: 1.05rem; }
+  }
+
+  /* Short landscape screens (phones on their side): compact everything */
+  @media (orientation: landscape) and (max-height: 520px) {
+    html, body { font-size: 14px; }
+    #app { padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); row-gap: 3px; }
+    #dialog { min-height: 0; font-size: 13px; padding-left: 52px; border-width: 12px 20px 10px 20px; }
+    #dialog .en { font-size: 12px; }
+    #avatar { height: 46px; left: 12px; }
+    .animalbtn { padding: 3px 2px 2px; font-size: 12px; }
+    .animalbtn .em { height: 28px; }
+    .animalbtn .kind { display: none; }
+    button.btn { padding: 6px 10px 7px; font-size: 16px !important; }
+    #hpbar { height: 20px; }
+    #hplabel { font-size: 12px; }
+    #status img { height: 16px; }
+    .overlay h1 { font-size: 24px; margin: 0; }
+    .overlay { gap: 6px; }
+  }
+
+  /* Very narrow phones */
+  @media (max-width: 360px) {
+    #dialog { font-size: 14px; }
+    .animalbtn { font-size: 12px; }
+    .animalbtn .kind { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -119,7 +245,7 @@
   <div id="stage">
     <div id="hpwrap">
       <div id="hpcol">
-        <div id="hplabel">Development progress</div>
+        <div id="hplabel">Bos Tebang's Workers</div>
         <div id="hpbar"><div id="hpfill"></div></div>
       </div>
       <div id="status"><span id="hearts"></span><span id="shield"></span></div>
@@ -148,33 +274,74 @@
 </div>
 
 <div class="overlay" id="title">
-  <h1>Forest Guardian</h1>
-  <p>Level 1 · Bako, Kuching</p>
-  <p>Bos Tebang and his crew want to clear the forest. Pick an animal, draw it with your magic brush, and call it to protect the forest.<br><b>Draw faster, hit harder.</b></p>
-  <button class="btn go start" id="start" aria-label="Start" style="flex:none">Start</button>
+  <div class="menubg"></div>
+  <div class="leaf l1">🍃</div><div class="leaf l2">🍃</div><div class="leaf l3">🍃</div><div class="leaf l4">🍃</div>
+  <div class="menucontent" id="menumain">
+    <h1 class="logo">Rimba Calls</h1>
+    <p class="tag">Draw the animals. Call the forest to fight.</p>
+    <button class="btn go start" id="start" aria-label="Start" style="flex:none">Start</button>
+    <button class="btn" id="howbtn">How to play</button>
+    <button class="btn" id="skillsbtn">Your Magic</button>
+  </div>
+  <div class="menucontent hidden" id="menuskills">
+    <h1>Your Magic</h1>
+    <p class="tag">Animals and plants you can call. Save the forest to unlock them.</p>
+    <div class="menucards"><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div></div>
+    <button class="btn go" id="skillsback">Back</button>
+  </div>
+  <div class="menucontent hidden" id="menuhow">
+    <h1>How to play</h1>
+    <ol class="steps">
+      <li><b>Pick an animal</b> from the row below the drawing pad.</li>
+      <li><b>Trace its outline</b> with your magic brush, then press <b>Hah!</b></li>
+      <li><b>Draw fast, hit harder.</b> ✨✨✨ under 3 seconds, ✨✨ under 6.</li>
+      <li><b>Use the Rafflesia</b> to stun Bos Tebang before he strikes back. You have 3 hearts.</li>
+    </ol>
+    <button class="btn go" id="howback">Back</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="intro">
+  <div class="menubg"></div>
+  <div class="introrow">
+  <img class="introhero" src="assets/kak_ranger_full.png" alt="Kak Ranger" draggable="false">
+  <div class="introbox" id="introbox">
+    <div class="who"><b class="nm">Kak Ranger</b></div>
+    <div class="line" id="introline"></div>
+    <div class="introfoot"><button class="skip" id="introskip">Skip</button><span class="dots" id="introdots"></span><button class="btn go" id="intronext">Next</button></div>
+  </div>
+  </div>
 </div>
 
 <div class="overlay hidden" id="win">
   <h1>Forest saved!</h1>
   <div id="cards"></div>
-  <p class="bm">"Bagus, Penjaga. Hutan selamat hari ini."</p>
-  <p style="opacity:.7;font-style:italic">"Well done, Guardian. The forest is safe today."</p>
-  <button class="btn go" id="replay">Play again</button>
+  <p class="bm">"Bagus, Adi'. Hutan selamat hari ini."</p>
+  <p style="opacity:.7;font-style:italic">"Well done, Adi'. The forest is safe today."</p>
+  <button class="btn go" id="tosettle">Continue</button>
+</div>
+
+<div class="overlay hidden" id="settle">
+  <div class="reward"><img src="assets/awards/food/kek_lapis.png" alt="Kek Lapis"><div class="rname">Kek Lapis</div><div class="rsub">Makan dulu, baru ada power!</div></div>
+  <div id="summary"></div>
+  <button class="btn go" id="nextlevel">Next level</button>
 </div>
 
 <div class="overlay hidden" id="lose">
-  <h1>Not yet, Guardian</h1>
+  <h1>Not yet, Adi'</h1>
   <p class="loseprog" id="loseprog"></p>
   <div class="losebox">
-    <div class="who"><span class="av"><span class="face" id="loseportrait"></span><img class="frame" src="assets/ui/sliced/Kak_ranger_avatar.png" alt=""></span><div><div class="bm">"Jangan putus asa, Penjaga. Hutan masih perlukan kamu."</div>
-    <div class="en">"Don't give up, Guardian. The forest still needs you."</div></div></div>
-    <div class="tip"><img src="assets/ui/sliced/shield_leaf.png" alt=""><span><b>Tip:</b> the Rafflesia gives a leaf shield that blocks one strike. Animals push Bos Tebang back. Draw fast for more damage.</span></div>
+    <div class="who"><span class="av"><span class="face" id="loseportrait"></span><img class="frame" src="assets/ui/sliced/Kak_ranger_avatar.png" alt=""></span><div><div class="bm">"Jangan putus asa, Adi'. Hutan masih perlukan kamu."</div>
+    <div class="en">"Don't give up, Adi'. The forest still needs you."</div></div></div>
+    <div class="tip"><img src="assets/ui/sliced/shield_leaf.png" alt=""><span><b>Tip:</b> the Rafflesia stinks up the forest and stuns the enemy for 25 seconds. Draw an animal before he wakes, or he strikes at once! Animals push Bos Tebang back. Draw fast for more damage.</span></div>
   </div>
   <button class="btn go" id="retry">Try again</button>
 </div>
 
+<button id="mute" aria-label="Mute" title="Sound on/off">🔊</button>
 <div id="debug"></div>
 
+<script src="js/audio.js"></script>
 <script src="js/recognizer.js"></script>
 <script src="js/trace.js"></script>
 <script src="js/outlines.js"></script>
