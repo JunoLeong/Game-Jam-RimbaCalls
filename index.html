@@ -15,6 +15,10 @@
   #gl { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
   #hpwrap { position: absolute; top: 6px; left: 8px; right: 8px; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   #hpcol { flex: 0 1 62%; min-width: 0; }
+  /* the fixed mute button sits in the top-right corner of the page; on a single-column (phone) layout that is on top of the stage, so the hearts sit just below it */
+  @media (max-width: 699px), (orientation: portrait) { #statuscol { margin-top: 36px; } }
+  #statuscol { display: flex; flex-direction: column; align-items: flex-end; }
+  #playername { font-size: 14px; font-weight: bold; color: #fff6dc; text-shadow: 0 1px 2px #000, 0 0 4px #000; margin-right: 6px; }
   #hplabel { font-size: 14px; font-weight: bold; color: #fff6dc; text-shadow: 0 1px 2px #000, 0 0 4px #000; margin-left: 4px; }
   #status { display: flex; align-items: center; gap: 4px; padding: 3px 8px; min-height: 28px; background: rgba(40,26,14,.6); border: 2px solid #8b6340; border-radius: 14px; }
   #mute { position: fixed; top: 8px; right: 8px; z-index: 1000; width: 36px; height: 36px; border-radius: 50%; border: 2px solid #8b6340; background: rgba(40,26,14,.75); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
@@ -248,7 +252,7 @@
         <div id="hplabel">Bos Tebang's Workers</div>
         <div id="hpbar"><div id="hpfill"></div></div>
       </div>
-      <div id="status"><span id="hearts"></span><span id="shield"></span></div>
+      <div id="statuscol"><div id="playername">Adi'</div><div id="status"><span id="hearts"></span><span id="shield"></span></div></div>
     </div>
     <div id="threat" class="hidden"><img src="assets/ui/sliced/bubble_exclaim.png" alt=""><span id="threattxt"></span></div>
     <div id="ratetxt"></div>
