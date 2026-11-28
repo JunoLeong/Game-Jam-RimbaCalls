@@ -235,12 +235,37 @@
     .overlay { gap: 6px; }
   }
 
+
+  /* ---- Level-complete summary (many drawing rows): multi-column grid, scrollable, never cut off at the top ---- */
+  .overlay { justify-content: safe center; }
+  #settle { justify-content: flex-start; }
+  #settle > :first-child { margin-top: auto; }
+  #settle > :last-child { margin-bottom: auto; }
+  #summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 10px; width: min(100%, 900px); }
+  #summary .srow { min-width: 0; max-width: none; }
+  #summary .srow .drawn { width: 56px; height: 56px; }
+  #nextlevel { position: sticky; bottom: 0; flex: none; }
+  @media (max-width: 600px) { #summary { grid-template-columns: 1fr; } }
+  @media (max-height: 520px) { .reward img { width: 70px; max-height: 70px; } .reward .rname { font-size: 18px; } .reward .rsub { font-size: 14px; } .reward::before { width: 180px; height: 180px; margin: -90px 0 0 -90px; } }
+
+  /* ---- Level 2 extras: focus badge must not sit on the timer; food buttons stay on one line ---- */
+  #focus { left: 10px !important; top: 46px !important; z-index: 2; white-space: nowrap; }
+  #buttons .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; min-width: 0; }
+  #buttons .btn img { height: 1.3em !important; width: auto; }
+  #buttons #clear, #buttons #done { flex: 1.3; }
+  #buttons #jala, #buttons #laksa, #buttons #cake { font-size: 15px; }
+  @media (orientation: landscape) and (min-width: 700px) { #buttons #jala, #buttons #laksa, #buttons #cake { font-size: .95rem; } #buttons { gap: 6px; } }
+  @media (max-width: 480px) { #buttons { flex-wrap: wrap; } #buttons #clear, #buttons #done { flex: 1 1 40%; } #buttons #jala, #buttons #laksa, #buttons #cake { flex: 1 1 30%; order: 3; } #buttons #clear { order: 1; } #buttons #done { order: 2; } }
   /* Very narrow phones */
   @media (max-width: 360px) {
     #dialog { font-size: 14px; }
     .animalbtn { font-size: 12px; }
     .animalbtn .kind { display: none; }
   }
+  #rewards { display: flex; flex-direction: row; align-items: flex-start; justify-content: center; gap: 28px; }
+  #rewards .reward { flex: 0 1 220px; }
+  #cake.hidden, #jala.hidden, #laksa.hidden, .reward.hidden { display: none; }
+  #cake:disabled { opacity: .5; }
 </style>
 </head>
 <body>
@@ -268,10 +293,14 @@
       <div id="timer">0.0s</div>
       <div id="acc"></div>
       <div id="memanggil">Memanggil...</div>
+      <div id="focus" class="hidden" style="position:absolute;left:8px;top:8px;background:rgba(255,210,90,.92);color:#3b2616;font-weight:bold;padding:2px 10px;border-radius:12px;font-size:15px"></div>
     </div>
   </div>
   <div id="buttons">
     <button class="btn danger" id="clear"><svg class="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l.7 1.5H20v2H4V5h4.3z"/><path d="M5.5 8h13l-1 12.2a1.6 1.6 0 0 1-1.6 1.3H8.1a1.6 1.6 0 0 1-1.6-1.3zM9.2 10.5v8h1.6v-8zm4 0v8h1.6v-8z" fill-rule="evenodd"/></svg><span>Clear</span></button>
+    <button class="btn hidden" id="jala" title="Kuih Jala blocks the next 2 enemy attacks"><img src="assets/awards/food/kuih_jala.png" alt="" style="height:22px;vertical-align:middle;margin-right:4px"><span id="jalatxt">Kuih Jala</span></button>
+    <button class="btn hidden" id="laksa" title="Laksa Sarawak restores 1 life"><img src="assets/awards/food/sarawak_laksa.png" alt="" style="height:22px;vertical-align:middle;margin-right:4px"><span id="laksatxt">Laksa</span></button>
+    <button class="btn hidden" id="cake" title="Eat Kek Lapis: the guide stops flickering for 60s"><img src="assets/awards/food/kek_lapis.png" alt="" style="height:22px;vertical-align:middle;margin-right:4px"><span id="caketxt">Kek Lapis</span></button>
     <button class="btn go" id="done">✦ Hah!</button>
   </div>
 </div>
@@ -325,7 +354,8 @@
 </div>
 
 <div class="overlay hidden" id="settle">
-  <div class="reward"><img src="assets/awards/food/kek_lapis.png" alt="Kek Lapis"><div class="rname">Kek Lapis</div><div class="rsub">Makan dulu, baru ada power!</div></div>
+  <div id="rewards"><div class="reward"><img id="rimg" src="assets/awards/food/kek_lapis.png" alt="Kek Lapis"><div class="rname" id="rname">Kek Lapis</div><div class="rsub" id="rsub">Makan dulu, baru ada power!</div></div>
+  <div class="reward hidden" id="reward2"><img src="assets/awards/food/sarawak_laksa.png" alt="Sarawak Laksa"><div class="rname">Laksa Sarawak</div><div class="rsub">Sedap! Boleh pulihkan 1 nyawa.</div></div></div>
   <div id="summary"></div>
   <button class="btn go" id="nextlevel">Next level</button>
 </div>

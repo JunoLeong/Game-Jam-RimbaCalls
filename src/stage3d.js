@@ -290,6 +290,9 @@ export function createStage(host, spriteUrl) {
   requestAnimationFrame(frame);
 
   return {
+    setBackground(url) {
+      loader.load(url, (t) => { t.colorSpace = SRGBColorSpace; bg.material.map = t; bg.material.needsUpdate = true; bgTex.image = t.image; });
+    },
     /** Rebuild textures after Sprites finished cutting the art. */
     refresh() { Object.values(actors).forEach((g) => { g.userData.sized = false; }); },
     reset() {
