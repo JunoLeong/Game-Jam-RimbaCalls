@@ -19,7 +19,7 @@
     LOCKED.clear();
     const bgUrl = 'assets/background/' + (S.level >= 3 ? 'battle_bg_level3_boss.png' : S.level === 2 ? 'battle_bg_level2_river.png' : 'battle_bg.png');
     if (stage && stage.setBackground) stage.setBackground(bgUrl);
-    if (stage && stage.setCrew) stage.setCrew(S.level >= 2 ? 2 : 1);
+    if (stage && stage.setCrew) stage.setCrew(S.level >= 3 ? 3 : S.level === 2 ? 2 : 1);
     $('hplabel').textContent = S.level >= 3 ? "Bos Tebang and Crew" : S.level === 2 ? "Bos Tebang's Hired Crew" : "Bos Tebang's Workers";
     $('stage').style.backgroundImage = 'url(' + bgUrl + ')';
     if (S.level >= 2) {
@@ -1019,6 +1019,7 @@ const INTRO3 = [
   function startStage() {
     if (stage || !spritesReady || !window.Stage3D) return;
     stage = window.Stage3D.create($('gl'), (k) => Sprites.url(k));
+    if (stage && stage.setCrew) stage.setCrew(S.level >= 3 ? 3 : S.level === 2 ? 2 : 1);
   }
   window.addEventListener('stage3d-ready', startStage);
 

@@ -15,6 +15,10 @@
     run_chainsaw: 'enemy/run_worker_chainsaw.png',
     run_surveyor: 'enemy/run_worker_surveyor.png',
     run_driver: 'enemy/run_excavator_driver.png',
+    // level 3: Bos Tebang & crew
+    burner: 'enemy/worker_burner.png',
+    run_burner: 'enemy/run_worker_burner.png',
+    bostebang: 'enemy/villain_bos_tebang.png',
     kenyalang: 'animals and plant/summon_kenyalang.png',
     harimaudahan: 'animals and plant/summon_clouded_leopard.png',
     orangutan: 'animals and plant/summon_orangutan.png',

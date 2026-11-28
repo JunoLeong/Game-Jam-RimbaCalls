@@ -134,6 +134,13 @@ export function createStage(host, spriteUrl) {
     1: [['enemy2', 'parang', 1.15, -0.92, 0], ['enemy1', 'axe', 1.05, -0.88, 1]],
     // level 2 reads left to right: excavator (back, large) / chainsaw worker (front) / surveyor (right, mid)
     2: [['enemy2', 'surveyor', 1.1, -0.91, 0], ['enemy1', 'chainsaw', 1.4, -0.96, 1], ['enemy3', 'driver', 1.55, -0.88, 2]],
+    // level 3: excavator_driver (back) / chainsaw / burner / villain_bos_tebang (front)
+    3: [
+      ['enemy4', 'bostebang', 1.42, -0.95, 0],
+      ['enemy2', 'burner', 1.25, -0.93, 1],
+      ['enemy1', 'chainsaw', 1.35, -0.96, 2],
+      ['enemy3', 'driver', 1.55, -0.88, 3],
+    ],
   };
   let crewGap = ENEMY_GAP, crewN = 2;
   function setCrew(n) {
@@ -207,7 +214,9 @@ export function createStage(host, spriteUrl) {
     // On narrow stages enforce a minimum gap and shift the group right if the leftmost would leave the frame.
     const crewX = [];
     if (crewN > 2) {
-      const fr = [0.02, -0.30, -0.62], minG = 0.5, leftEdge = -aspect + 0.45;
+      const fr = crewN >= 4 ? [0.08, -0.16, -0.42, -0.70] : [0.02, -0.30, -0.62];
+      const minG = crewN >= 4 ? 0.38 : 0.5;
+      const leftEdge = -aspect + 0.45;
       for (let i = 0; i < crewN; i++) crewX[i] = i === 0 ? fr[0] * aspect : Math.min(fr[i] * aspect, crewX[i - 1] - minG);
       const over = leftEdge - crewX[crewN - 1];
       if (over > 0) for (let i = 0; i < crewN; i++) crewX[i] += over;
@@ -222,12 +231,16 @@ export function createStage(host, spriteUrl) {
       if (!u.sized) continue;
       const baseX = crewX[u.slot];
       let x = baseX, y = u.footY + u.height / 2, rot = 0, sx = 1, sy = 1;
-      if (u.id === 'enemy2') { rot = Math.sin(fx.t * 4.5 + u.phase) * 0.07; } // parang worker sways gently
-      else if (u.id === 'enemy1') { rot = Math.sin(fx.t * 1.8 + u.phase) * 0.08; } // axe worker: barely-there slow rock
+      if (u.id === 'enemy2') { rot = Math.sin(fx.t * 4.5 + u.phase) * 0.07; } // parang / foreman / surveyor
+      else if (u.id === 'enemy1') { rot = Math.sin(fx.t * 1.8 + u.phase) * 0.08; } // axe / chainsaw worker
       else if (u.id === 'enemy3') { // excavator: diesel engine mechanical rumble/vibration
         x += Math.sin(fx.t * 32) * 0.0025;
         y += Math.cos(fx.t * 38) * 0.003;
         rot = Math.sin(fx.t * 2.5) * 0.008;
+      }
+      else if (u.id === 'enemy4') { // Bos Tebang: imposing stance and slow breathing
+        rot = Math.sin(fx.t * 2.2 + u.phase) * 0.04;
+        y += Math.sin(fx.t * 3.2) * 0.006;
       }
 
       // hit shake
