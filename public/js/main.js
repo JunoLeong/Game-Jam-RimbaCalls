@@ -253,11 +253,11 @@
     const a = animalById(id);
     const th = getLevelThreshold();
     if (S.level >= 3) {
-      say(a.name + ': Perlu 85% ketepatan untuk serang Bos Tebang!', a.en + ': Need 85% accuracy to attack Bos Tebang!');
+      say(`Lukis ${a.name}! Perlu 85% ketepatan untuk serang Bos Tebang.`, `Draw ${a.en}! Need 85% accuracy to attack Bos Tebang.`);
     } else if (S.level === 2) {
-      say(a.name + ': Lukis ikut ingatan, perlu 80% ketepatan!', a.en + ': Draw from memory, need 80% accuracy!');
+      say(`Lukis ${a.name} ikut ingatan, perlu 80% ketepatan.`, `Draw ${a.en} from memory, need 80% accuracy.`);
     } else {
-      say(a.name + ': Ikut garisan (perlu 70% ketepatan)!', a.en + ': Trace the outline (need 70% accuracy)!');
+      say(`Ikut garisan ${a.name}, perlu 70% ketepatan.`, `Trace the ${a.en} outline, need 70% accuracy.`);
     }
   }
 
@@ -496,14 +496,33 @@
   function showSettlement() {
     const box = $('summary');
     box.innerHTML = '';
-    S.log.forEach((e) => {
+    const totalDrawn = S.log.length;
+    S.log.forEach((e, i) => {
       const a = animalById(e.id);
       const row = document.createElement('div');
       row.className = 'srow';
+      if (i >= 2) row.classList.add('srow-extra', 'collapsed');
       row.innerHTML = `<img class="drawn" src="${e.img}" alt="">
         <div><b>${a.name}</b> (${a.en})<br><span class="stars t${tier(e.seconds)}">${'✨'.repeat(tier(e.seconds))}</span> <span class="secs">${e.seconds.toFixed(1)}s</span><br>${e.type === 'plant' ? 'Stun' : 'Attack'}</div>`;
       box.appendChild(row);
     });
+    if (totalDrawn > 2) {
+      const moreCount = totalDrawn - 2;
+      const toggleBtn = document.createElement('button');
+      toggleBtn.className = 'btn-toggle-masterpiece';
+      toggleBtn.innerHTML = `<span>View all my masterpiece (+${moreCount})</span><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>`;
+      toggleBtn.onclick = () => {
+        Sfx.play('click');
+        const isOpening = toggleBtn.classList.toggle('open');
+        box.querySelectorAll('.srow-extra').forEach((r) => {
+          r.classList.toggle('collapsed', !isOpening);
+        });
+        toggleBtn.querySelector('span').textContent = isOpening
+          ? 'Show less'
+          : `View all my masterpiece (+${moreCount})`;
+      };
+      box.appendChild(toggleBtn);
+    }
     if (S.level === 1) box.insertAdjacentHTML('beforeend', '<div class="srow"><div><b>🔓 Unlocked:</b> Orang Utan and Buaya</div></div>');
     const rw = S.level >= 2
       ? { img: 'kuih_jala', name: 'Kuih Jala', sub: 'Menyekat 2 serangan musuh. Tak payah lukis Rafflesia!' }

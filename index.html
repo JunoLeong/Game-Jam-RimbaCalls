@@ -283,7 +283,38 @@
   #summary .srow { min-width: 0; max-width: none; }
   #summary .srow .drawn { width: 56px; height: 56px; }
   #nextlevel { position: sticky; bottom: 0; flex: none; }
-  @media (max-width: 600px) { #summary { grid-template-columns: 1fr; } }
+  .btn-toggle-masterpiece { display: none; }
+  @media (max-width: 600px) {
+    #summary { grid-template-columns: 1fr; }
+    .srow-extra.collapsed { display: none !important; }
+    .btn-toggle-masterpiece {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 18px 9px;
+      margin: 4px auto 6px;
+      border: 0;
+      background: url(assets/ui/sliced/btn_normal.png) 0 0 / 100% 100% no-repeat;
+      color: #5a3a1e;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4));
+      width: min(100%, 270px);
+    }
+    .btn-toggle-masterpiece:hover {
+      background-image: url(assets/ui/sliced/btn_normal.png);
+      filter: brightness(1.06) drop-shadow(0 2px 2px rgba(0,0,0,0.4));
+    }
+    .btn-toggle-masterpiece:active {
+      background-image: url(assets/ui/sliced/btn_pressed.png);
+      transform: translateY(1px);
+    }
+    .btn-toggle-masterpiece svg { width: 18px; height: 18px; fill: #5a3a1e; transition: transform 0.2s ease; flex: none; }
+    .btn-toggle-masterpiece.open svg { transform: rotate(180deg); }
+  }
   @media (max-height: 520px) { .reward img { width: 70px; max-height: 70px; } .reward .rname { font-size: 18px; } .reward .rsub { font-size: 14px; } .reward::before { width: 180px; height: 180px; margin: -90px 0 0 -90px; } }
 
   /* ---- Level 2 extras: focus badge must not sit on the timer; food buttons stay on one line ---- */
@@ -376,7 +407,7 @@
       <li><b>Pick an animal</b> from the row below the drawing pad.</li>
       <li><b>Trace its outline</b> with your magic brush, then press <b>Hah!</b></li>
       <li><b>Draw fast, hit harder.</b> ✨✨✨ under 3 seconds, ✨✨ under 6.</li>
-      <li><b>Use the Rafflesia</b> to stun Bos Tebang before he strikes back.</li>
+      <li><b>Use the Rafflesia</b> to stun Bos Tebang or his crew before he strikes back.</li>
     </ol>
     <div class="howitems">
       <div class="howitems-head">
