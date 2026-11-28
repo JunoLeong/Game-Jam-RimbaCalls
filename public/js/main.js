@@ -4,7 +4,6 @@
   const ctx = canvas.getContext('2d');
 
   // ---- tuning ----
-  const MIN_SCORE = 0.4;                // recognizer score needed to accept the drawing
   // Level 1 is a fixed easy script: attack, attack, DEFEND (the enemy strikes back and the shield blocks it), attack = win.
   // Every attack takes the same 34% so exactly three attacks finish the enemy, however fast the player draws.
   let DAMAGE = { 3: 34, 2: 34, 1: 34 }; // % of progress by star tier (same on purpose: 3 x 34 >= 100)
@@ -12,8 +11,6 @@
   let DEFEND_ROUND = 2;               // the one round where the enemy strikes back (0-based); it is answered by the Rafflesia shield
   const SAFE_ROUNDS = 2;                // enemy does not counterattack before this round
   const TRACE_TOL = 14;                 // px (on a 400px canvas) that still counts as "on the outline"
-  const TRACE_MIN_FIT = 0.7;            // share of ink that must lie on the outline
-  const TRACE_MIN_COVER = 0.7;          // share of the outline that must be traced
   // Both gates are required: a weighted total alone lets a full-canvas scribble pass on coverage.
   const LIVES = 3;
   const LOCKED = new Set(['orangutan', 'buaya']);
@@ -23,7 +20,7 @@
     const bgUrl = 'assets/background/' + (S.level >= 3 ? 'battle_bg_level3_boss.png' : S.level === 2 ? 'battle_bg_level2_river.png' : 'battle_bg.png');
     if (stage && stage.setBackground) stage.setBackground(bgUrl);
     if (stage && stage.setCrew) stage.setCrew(S.level >= 2 ? 2 : 1);
-    $('hplabel').textContent = S.level >= 2 ? "Bos Tebang's Hired Crew" : "Bos Tebang's Workers";
+    $('hplabel').textContent = S.level >= 3 ? "Bos Tebang and Crew" : S.level === 2 ? "Bos Tebang's Hired Crew" : "Bos Tebang's Workers";
     $('stage').style.backgroundImage = 'url(' + bgUrl + ')';
     if (S.level >= 2) {
       SCRIPTED = []; DEFEND_ROUND = -1; DAMAGE = { 3: 34, 2: 25, 1: 20 };
@@ -41,7 +38,7 @@
   const S = {
     lang: 'both', // 'both' | 'bm' (Bahasa Sarawak) | 'en'
     level: 1, touched: false, flickerHide: false, flickerId: null, focusUntil: 0, focusId: null, cakes: 0, jala: 0, laksa: 0, block: 0, hp: 100, round: 0, selected: null, startTime: 0, stroke: [], drawing: false,
-    busy: false, used: new Set(), log: [], timerId: null, tries: 0, lives: LIVES, shield: 0, stunUntil: 0, stunId: null, pendingStun: 0,
+    busy: false, used: new Set(), log: [], timerId: null, tries: 0, lives: LIVES, shield: 0, stunUntil: 0, stunId: null, pendingStun: 0, bossHealed: false,
   };
 
   function renderStatus() {
@@ -127,24 +124,80 @@
       clearInterval(S.flickerId); S.flickerId = null; S.flickerHide = false; redraw();
     }
   }
+  let skillToastTimer = null;
+  function showCanvasSkillToast({ img, count, titleBm, titleEn, subBm, subEn }) {
+    const el = $('canvas-skill-toast');
+    if (!el) return;
+    if (skillToastTimer) clearTimeout(skillToastTimer);
+
+    let titleHtml = '';
+    let subHtml = '';
+    if (S.lang === 'bm') {
+      titleHtml = titleBm;
+      subHtml = subBm || '';
+    } else if (S.lang === 'en') {
+      titleHtml = titleEn || titleBm;
+      subHtml = subEn || '';
+    } else {
+      titleHtml = titleBm === titleEn ? titleBm : `${titleBm} / ${titleEn}`;
+      subHtml = subBm === subEn ? subBm : `${subBm} · ${subEn}`;
+    }
+
+    el.innerHTML = `
+      <div class="toast-icon-row">
+        <img class="toast-img" src="${img}" alt="">
+        <span class="toast-count">${count}</span>
+      </div>
+      <div class="toast-msg">${titleHtml}</div>
+      ${subHtml ? `<div class="toast-sub">${subHtml}</div>` : ''}
+    `;
+    el.classList.remove('hidden');
+    void el.offsetWidth;
+    el.classList.add('show');
+
+    skillToastTimer = setTimeout(() => {
+      el.classList.remove('show');
+      skillToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        skillToastTimer = null;
+      }, 260);
+    }, 1800);
+  }
+
   function renderItems() {
     const j = $('jala'), l = $('laksa');
     j.classList.toggle('hidden', S.level < 2 || (S.jala <= 0 && S.block <= 0));
     l.classList.toggle('hidden', S.level < 2 || S.laksa <= 0);
     j.disabled = S.busy || S.block > 0;
     l.disabled = S.busy || S.lives >= LIVES;
-    $('jalatxt').textContent = S.block > 0 ? 'Jala x' + S.block : 'Kuih Jala' + (S.jala > 1 ? ' x' + S.jala : '');
-    $('laksatxt').textContent = 'Laksa' + (S.laksa > 1 ? ' x' + S.laksa : '');
+    $('jalatxt').textContent = 'Kuih Jala';
+    $('laksatxt').textContent = 'Laksa';
   }
   function useJala() {
     if (S.busy || S.jala <= 0 || S.block > 0) return;
     S.jala--; S.block = 2; Sfx.play('stars3'); renderItems();
+    showCanvasSkillToast({
+      img: 'assets/awards/food/kuih_jala.png',
+      count: 'x2',
+      titleBm: 'Kuih Jala x2',
+      titleEn: 'Kuih Jala x2',
+      subBm: 'Perisai x2! Serangan disekat.',
+      subEn: '2 Shields! Attacks blocked.',
+    });
     say('Kuih jala! Serangan dia akan tersekat dua kali.', 'Kuih Jala! The next 2 enemy attacks are blocked.');
   }
   function useLaksa() {
     if (S.busy || S.laksa <= 0 || S.lives >= LIVES) return;
     S.laksa--; S.lives++; Sfx.play('stars3'); renderStatus(); renderItems();
-    say('Laksa Sarawak! Nyawa pulih.', 'Sarawak Laksa! You got a life back.');
+    showCanvasSkillToast({
+      img: 'assets/awards/food/sarawak_laksa.png',
+      count: 'x1',
+      titleBm: 'Dah makan Laksa Sarawak!',
+      titleEn: 'Ate Sarawak Laksa!',
+      subBm: 'Nyawa pulih 1 ❤️',
+      subEn: '+1 Life recovered ❤️',
+    });
+    say('Dah makan Laksa Sarawak! Nyawa pulih satu.', 'Ate Sarawak Laksa! Recovered 1 life.');
   }
   function renderCake() {
     renderItems();
@@ -158,15 +211,23 @@
     if (S.busy || S.focusUntil || S.cakes <= 0) return;
     S.cakes--; Sfx.play('stars3');
     S.focusUntil = performance.now() + FOCUS_SECONDS * 1000;
+    showCanvasSkillToast({
+      img: 'assets/awards/food/kek_lapis.png',
+      count: 'x1',
+      titleBm: 'Kek Lapis x1',
+      titleEn: 'Kek Lapis x1',
+      subBm: 'Fokus 60s! Garis tak berkelip.',
+      subEn: 'Focus 60s! Steady guide line.',
+    });
     const el = $('focus'); el.classList.remove('hidden');
     const tick = () => {
       const left = (S.focusUntil - performance.now()) / 1000;
       if (left <= 0) { endFocus(); say('Fokus habis! Garis mula berkelip balik.', 'Focus is over! The guide flickers again.'); return; }
-      el.textContent = '🍰 Fokus ' + Math.ceil(left) + 's';
+      el.innerHTML = '<img src="assets/awards/food/kek_lapis.png" alt="">Fokus ' + Math.ceil(left) + 's';
     };
     S.focusId = setInterval(tick, 250); tick();
     renderCake(); syncFlicker();
-    say('Sedap! Fokus kau kuat, garis tak berkelip!', 'Yum! You are focused. The guide stays steady for 60 seconds.');
+    say('Sedap! Dah makan Kek Lapis. Fokus kau kuat, garis tak berkelip!', 'Yum! Ate Kek Lapis. Your focus is sharp, the guide stays steady for 60 seconds.');
   }
 
   function selectAnimal(id) {
@@ -317,33 +378,85 @@
   function tier(sec) { return sec < 3 ? 3 : sec < 6 ? 2 : 1; }
   function quality(score) { return score >= 0.9 ? 'adult' : score >= 0.75 ? 'normal' : 'young'; }
 
-  function done() {
+  function getLevelThreshold() {
+    if (S.level >= 3) return { score: 0.85, minFit: 0.60, minCover: 0.55, pct: 85 };
+    if (S.level === 2) return { score: 0.80, minFit: 0.55, minCover: 0.50, pct: 80 };
+    return { score: 0.70, minFit: 0.50, minCover: 0.45, pct: 70 };
+  }
+
+  async function done() {
     if (S.busy) return;
     if (!S.selected) { say('Pilih binatang dulu.', 'Pick an animal first.'); return; }
     const seconds = (performance.now() - S.startTime) / 1000;
     const a = animalById(S.selected);
-    let ok, score;
+    const th = getLevelThreshold();
+    let ok, score, reason = '';
 
     if (a.outline) {
       // Outline animals: judged by how well the stroke traces the silhouette.
       const t = Trace.score(S.stroke, guidePoints(), TRACE_TOL * guideSide() / 400);
       score = t.score;
-      ok = t.fit >= TRACE_MIN_FIT && t.coverage >= TRACE_MIN_COVER;
-      $('debug').textContent = `trace ${a.id}: fit ${t.fit.toFixed(2)} coverage ${t.coverage.toFixed(2)} score ${score.toFixed(2)} | t=${seconds.toFixed(1)}`;
+      if (t.coverage < th.minCover) {
+        ok = false;
+        reason = 'incomplete';
+      } else if (t.fit < th.minFit) {
+        ok = false;
+        reason = 'offtrack';
+      } else {
+        ok = score >= th.score;
+      }
+      $('debug').textContent = `trace ${a.id}: fit ${Math.round(t.fit * 100)}% cover ${Math.round(t.coverage * 100)}% score ${Math.round(score * 100)}% (>=${th.pct}%) | t=${seconds.toFixed(1)}`;
     } else {
       const result = Recognizer.recognize(S.stroke);
       score = result ? result.scores[S.selected] : 0;
-      ok = !!result && result.best.name === S.selected && score >= MIN_SCORE;
+      ok = !!result && result.best.name === S.selected && score >= th.score;
       $('debug').textContent = (result
         ? Object.entries(result.scores).map(([k, v]) => k + ':' + v.toFixed(2)).join('  ')
-        : 'stroke too small') + '  | t=' + seconds.toFixed(1);
+        : 'stroke too small') + ` (>=${th.pct}%) | t=` + seconds.toFixed(1);
     }
 
     if (!ok) {
       S.tries++;
-      $('acc').textContent = Math.round(score * 100) + '%';
+      const pctScore = Math.round(score * 100);
+      $('acc').textContent = pctScore + '%';
       Sfx.play('fail');
-      say('Cuba lagi. Ikut garis ' + a.name + '.', 'Try again. Follow the ' + a.en + ' outline.');
+
+      if (S.level >= 2) {
+        // Starting from level 2: if not summoned, enemy attacks immediately!
+        S.busy = true;
+        clearInterval(S.timerId);
+        if (S.stunUntil) endStun();
+        $('threat').classList.add('hidden');
+
+        if (reason === 'incomplete') {
+          say('Awas, Adi\'! Lukisan belum siap — nya nampak peluang nak serang!', 'Look out, Adi\'! The drawing wasn\'t finished — enemy is striking!');
+        } else if (reason === 'offtrack') {
+          say('Garis lari jauh sangat! Semangat tak sampai, jaga-jaga!', 'Stroke went wild! The spirit didn\'t awaken, watch out!');
+        } else {
+          say('Aduh, tak sempat hidupkan semangat! Awas, serangan datang!', 'The spirit didn\'t awaken in time! Watch out, incoming attack!');
+        }
+
+        await sleep(650);
+        const lost = await enemyAttack();
+        if (lost) return;
+
+        S.busy = false;
+        S.stroke = [];
+        S.startTime = performance.now();
+        startTimer();
+        redraw();
+        say('Tahan, Adi\'! Tarik nafas, fokus balik dan serang!', 'Hang in there, Adi\'! Refocus and strike back!');
+        return;
+      }
+
+      // Level 1: retry without enemy counterattack
+      if (reason === 'incomplete') {
+        say('Sikit lagi tu! Sambung lukis keliling bentuk ' + a.name + '.', 'Almost there! Trace all the way around the ' + a.en + '.');
+      } else if (reason === 'offtrack') {
+        say('Garis lari sikit tu. Rapatkan lagi dengan garisan ya.', 'A bit off track. Keep your brush closer to the dotted line.');
+      } else {
+        say('Cuba lagi, Adi\'. Ikut bentuk ' + a.name + ' ya pelan-pelan.', 'Try again, Adi\'. Follow the ' + a.en + ' outline smoothly.');
+      }
       S.stroke = [];
       S.startTime = performance.now();
       redraw();
@@ -443,18 +556,44 @@
       Sfx.play('stink');
       S.pendingStun = secs;
     } else {
-      const dmg = DAMAGE[stars];
+      const rawDmg = DAMAGE[stars];
+      // In Level 3: when boss is below 40% HP, defense increases (harder to drain HP)
+      const isBossEnragedPhase = S.level >= 3 && S.hp <= 40;
+      const dmg = isBossEnragedPhase ? Math.max(14, Math.round(rawDmg * 0.7)) : rawDmg;
       S.hp = Math.max(0, S.hp - dmg);
       setHp(S.hp);
       if (stage) { stage.shake(); stage.burst(); }
       Sfx.play('hit');
-      rt.textContent = praise + `  -${dmg}%`;
+      rt.textContent = praise + `  -${dmg}%` + (isBossEnragedPhase ? ' (Kebal)' : '');
     }
     Sfx.play('stars' + stars);
     rt.style.opacity = 1;
     await sleep(900);
     rt.style.opacity = 0;
     if (stage) stage.fadeAnimal();
+
+    // Level 3 Boss last stand / surprise heal: when near death (<= 20% HP or dying), boss recovers +20% HP!
+    if (S.level >= 3 && !S.bossHealed && S.hp <= 20) {
+      S.bossHealed = true;
+      await sleep(350);
+      S.hp = Math.min(100, S.hp + 20);
+      setHp(S.hp);
+      if (stage) stage.shake();
+      Sfx.play('windup');
+      rt.textContent = '⚡ Bos Tebang: +20% HP!';
+      rt.style.opacity = 1;
+      say('Awas! Bos Tebang mengamuk dan pulihkan +20% darah!', 'Watch out! Bos Tebang is enraged and healed +20% HP!');
+      showCanvasSkillToast({
+        img: 'assets/ui/sliced/bubble_exclaim.png',
+        count: '+20%',
+        titleBm: 'Bos Tebang Mengamuk!',
+        titleEn: 'Bos Tebang Enraged!',
+        subBm: 'Bos pulihkan +20% HP!',
+        subEn: 'Boss healed +20% HP!',
+      });
+      await sleep(1500);
+      rt.style.opacity = 0;
+    }
 
     // 4. next round or victory
     S.round++;
@@ -530,7 +669,7 @@
     await sleep(300);
     if (S.block > 0) {
       S.block--;
-      rt.textContent = '🕸 Disekat! (' + S.block + ' lagi)';
+      rt.innerHTML = '<img src="assets/awards/food/kuih_jala.png" style="height:24px;vertical-align:middle;margin-right:6px">Disekat! (' + S.block + ' lagi)';
       Sfx.play('block');
       renderItems();
     } else if (S.shield > 0) {
@@ -627,7 +766,10 @@
     applyLevel();
     S.hp = 100; S.round = 0; S.selected = null; S.stroke = []; S.busy = false; S.used = new Set(); S.log = [];
     endFocus(); S.block = 0; S.touched = false; S.cakes = S.level >= 2 ? 1 : 0;
-    S.lives = LIVES; S.shield = 0; S.pendingStun = 0; endStun();
+    S.lives = LIVES; S.shield = 0; S.pendingStun = 0; S.bossHealed = false; endStun();
+    if (skillToastTimer) { clearTimeout(skillToastTimer); skillToastTimer = null; }
+    const st = $('canvas-skill-toast');
+    if (st) { st.classList.remove('show'); st.classList.add('hidden'); }
     renderStatus(); renderCake();
     clearInterval(S.timerId);
     setHp(100);
@@ -643,6 +785,7 @@
   $('jala').onclick = useJala;
   $('laksa').onclick = useLaksa;
   $('clear').onclick = () => { if (!S.busy) { Sfx.play('clear'); S.stroke = []; redraw(); } };
+  $('clear').onpointerdown = (e) => e.stopPropagation();
   $('done').onclick = () => { if (!S.busy) Sfx.play('hah'); done(); };
   $('howbtn').onclick = () => { Sfx.init(); Sfx.play('click'); $('menumain').classList.add('hidden'); $('menuhow').classList.remove('hidden'); };
   $('howback').onclick = () => { Sfx.play('click'); $('menuhow').classList.add('hidden'); $('menumain').classList.remove('hidden'); };

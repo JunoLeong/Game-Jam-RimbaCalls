@@ -71,11 +71,21 @@
   #canvaswrap { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; }
   #canvasbox { position: relative; height: 100%; width: 100%; }
   canvas#draw { position: absolute; inset: 0; width: 100%; height: 100%; background: #f0e6c8; border: 3px solid #8b6340; border-radius: 12px; touch-action: none; }
-  #acc, #timer { position: absolute; top: 8px; min-width: 52px; text-align: center; padding: 5px 12px; background: url(assets/ui/sliced/btn_small_dark.png) 0 0 / 100% 100% no-repeat; font-size: 15px; font-weight: bold; z-index: 2; }
-  #acc { right: 10px; color: #ffd25a; }
-  #timer { left: 10px; color: #f5e6c8; }
+  #acc, #timer { position: absolute; min-width: 52px; text-align: center; padding: 5px 12px; background: url(assets/ui/sliced/btn_small_dark.png) 0 0 / 100% 100% no-repeat; font-size: 15px; font-weight: bold; z-index: 2; }
+  #timer { top: 8px; left: 10px; color: #f5e6c8; }
+  #acc { top: 46px; right: 10px; color: #ffd25a; }
   #acc:empty { visibility: hidden; }
+  #canvasbox #clear { position: absolute; top: 8px; right: 10px; z-index: 3; flex: none; min-width: 0; padding: 5px 12px 6px; font-size: 15px; gap: 6px; border-radius: 8px; }
+  #canvasbox #clear .trash { width: 17px; height: 17px; }
   #memanggil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; color: #8b1a1a; pointer-events: none; opacity: 0; z-index: 2; text-shadow: 0 0 8px #fff; }
+
+  #canvas-skill-toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 22px; background: rgba(36, 22, 12, 0.94); border: 3px solid #ffd25a; border-radius: 16px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65), 0 0 16px rgba(255, 210, 90, 0.45); color: #fff; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 0.22s ease-out, transform 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28); max-width: 85%; }
+  #canvas-skill-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #canvas-skill-toast .toast-icon-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  #canvas-skill-toast .toast-img { width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
+  #canvas-skill-toast .toast-count { font-size: 30px; font-weight: 800; color: #ffd25a; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9); }
+  #canvas-skill-toast .toast-msg { font-size: 17px; font-weight: bold; color: #f7e8c3; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+  #canvas-skill-toast .toast-sub { font-size: 13px; color: #d8c29d; text-align: center; }
 
   #buttons { display: flex; gap: 8px; }
   button.btn { flex: 1; padding: 10px 18px 11px; border: 0; background: url(assets/ui/sliced/btn_normal.png) 0 0 / 100% 100% no-repeat; color: #5a3a1e; font-size: 20px; font-weight: 600; font-family: inherit; cursor: pointer; filter: drop-shadow(0 2px 1px rgba(0,0,0,.4)); }
@@ -169,7 +179,7 @@
   #lose { background: rgba(25, 18, 12, .88); }
   #lose h1 { font-size: 30px; text-shadow: 0 2px 4px #000; }
   .loseprog { font-weight: bold; color: #ffe9a0; }
-  .losebox { max-width: 400px; color: #3b2616; text-align: left; font-size: 16px; padding: 14px 22px; border: solid transparent; border-width: 18px 24px; border-image: url(assets/ui/sliced/dialogue_box.png) 60 70 60 210 fill / 18px 24px 18px 24px stretch; }
+  .losebox { max-width: 400px; color: #3b2616; text-align: left; font-size: 16px; padding: 14px 22px; border: solid transparent; border-width: 18px 24px; border-image: url(assets/ui/sliced/dialogue_box_no_avatar.png) 60 70 60 70 fill / 18px 24px 18px 24px stretch; }
   .losebox .bm { font-weight: bold; }
   .losebox .who { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
   .losebox .who .av { position: relative; width: 62px; height: 61px; flex: none; }
@@ -215,6 +225,10 @@
     .animalbtn { font-size: 1rem; }
     .animalbtn .em { height: 44px; }
     #acc, #timer { font-size: 1.05rem; }
+    #canvasbox #clear { font-size: 1rem; padding: 5px 14px; top: 10px; right: 12px; }
+    #canvasbox #clear .trash { width: 18px; height: 18px; }
+    #acc { top: 52px; right: 12px; }
+    #focus { top: 52px !important; left: 12px !important; }
   }
 
   /* Short landscape screens (phones on their side): compact everything */
@@ -228,6 +242,14 @@
     .animalbtn .em { height: 28px; }
     .animalbtn .kind { display: none; }
     button.btn { padding: 6px 10px 7px; font-size: 16px !important; }
+    #canvasbox #clear { padding: 2px 8px; font-size: 13px !important; top: 6px; right: 8px; }
+    #canvasbox #clear .trash { width: 14px; height: 14px; }
+    #acc { top: 38px; right: 8px; }
+    #focus { top: 38px !important; left: 8px !important; font-size: 12px !important; }
+    #canvas-skill-toast { padding: 8px 16px; gap: 4px; }
+    #canvas-skill-toast .toast-img { width: 36px; height: 36px; }
+    #canvas-skill-toast .toast-count { font-size: 22px; }
+    #canvas-skill-toast .toast-msg { font-size: 14px; }
     #hpbar { height: 20px; }
     #hplabel { font-size: 12px; }
     #status img { height: 16px; }
@@ -249,13 +271,14 @@
   @media (max-height: 520px) { .reward img { width: 70px; max-height: 70px; } .reward .rname { font-size: 18px; } .reward .rsub { font-size: 14px; } .reward::before { width: 180px; height: 180px; margin: -90px 0 0 -90px; } }
 
   /* ---- Level 2 extras: focus badge must not sit on the timer; food buttons stay on one line ---- */
-  #focus { left: 10px !important; top: 46px !important; z-index: 2; white-space: nowrap; }
+  #focus { left: 10px !important; top: 46px !important; z-index: 2; white-space: nowrap; display: flex; align-items: center; }
+  #focus img { height: 18px; width: auto; vertical-align: middle; margin-right: 5px; }
   #buttons .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; min-width: 0; }
   #buttons .btn img { height: 1.3em !important; width: auto; }
-  #buttons #clear, #buttons #done { flex: 1.3; }
-  #buttons #jala, #buttons #laksa, #buttons #cake { font-size: 15px; }
+  #buttons #done { flex: 1.6; }
+  #buttons #jala, #buttons #laksa, #buttons #cake { flex: 1; font-size: 15px; }
   @media (orientation: landscape) and (min-width: 700px) { #buttons #jala, #buttons #laksa, #buttons #cake { font-size: .95rem; } #buttons { gap: 6px; } }
-  @media (max-width: 480px) { #buttons { flex-wrap: wrap; } #buttons #clear, #buttons #done { flex: 1 1 40%; } #buttons #jala, #buttons #laksa, #buttons #cake { flex: 1 1 30%; order: 3; } #buttons #clear { order: 1; } #buttons #done { order: 2; } }
+  @media (max-width: 480px) { #buttons { flex-wrap: wrap; } #buttons #done { flex: 1 1 100%; order: 1; } #buttons #jala, #buttons #laksa, #buttons #cake { flex: 1 1 30%; order: 2; } }
   /* Very narrow phones */
   @media (max-width: 360px) {
     #dialog { font-size: 14px; }
@@ -291,13 +314,14 @@
     <div id="canvasbox">
       <canvas id="draw"></canvas>
       <div id="timer">0.0s</div>
+      <button class="btn danger" id="clear" title="Clear canvas"><svg class="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l.7 1.5H20v2H4V5h4.3z"/><path d="M5.5 8h13l-1 12.2a1.6 1.6 0 0 1-1.6 1.3H8.1a1.6 1.6 0 0 1-1.6-1.3zM9.2 10.5v8h1.6v-8zm4 0v8h1.6v-8z" fill-rule="evenodd"/></svg><span>Clear</span></button>
       <div id="acc"></div>
       <div id="memanggil">Memanggil...</div>
+      <div id="canvas-skill-toast" class="hidden"></div>
       <div id="focus" class="hidden" style="position:absolute;left:8px;top:8px;background:rgba(255,210,90,.92);color:#3b2616;font-weight:bold;padding:2px 10px;border-radius:12px;font-size:15px"></div>
     </div>
   </div>
   <div id="buttons">
-    <button class="btn danger" id="clear"><svg class="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l.7 1.5H20v2H4V5h4.3z"/><path d="M5.5 8h13l-1 12.2a1.6 1.6 0 0 1-1.6 1.3H8.1a1.6 1.6 0 0 1-1.6-1.3zM9.2 10.5v8h1.6v-8zm4 0v8h1.6v-8z" fill-rule="evenodd"/></svg><span>Clear</span></button>
     <button class="btn hidden" id="jala" title="Kuih Jala blocks the next 2 enemy attacks"><img src="assets/awards/food/kuih_jala.png" alt="" style="height:22px;vertical-align:middle;margin-right:4px"><span id="jalatxt">Kuih Jala</span></button>
     <button class="btn hidden" id="laksa" title="Laksa Sarawak restores 1 life"><img src="assets/awards/food/sarawak_laksa.png" alt="" style="height:22px;vertical-align:middle;margin-right:4px"><span id="laksatxt">Laksa</span></button>
     <button class="btn hidden" id="cake" title="Eat Kek Lapis: the guide stops flickering for 60s"><img src="assets/awards/food/kek_lapis.png" alt="" style="height:22px;vertical-align:middle;margin-right:4px"><span id="caketxt">Kek Lapis</span></button>
@@ -327,7 +351,7 @@
     <button class="btn" id="langtoggle">Language: Both (Dwi)</button>
     <button class="btn go" data-level="1">Level 1: Hutan</button>
     <button class="btn go" data-level="2">Level 2: Rejang</button>
-    <button class="btn go" data-level="3">Level 3: Final battle</button>
+    <button class="btn go" data-level="3">Level 3: Final Battle</button>
     <button class="btn" id="optback">Back</button>
   </div>
   <div class="menucontent hidden" id="menuhow">
@@ -385,7 +409,7 @@
   <div class="losebox">
     <div class="who"><span class="av"><span class="face" id="loseportrait"></span><img class="frame" src="assets/ui/sliced/Kak_ranger_avatar.png" alt=""></span><div><div class="bm">"Jangan putus asa, Adi'. Hutan masih perlukan kamu."</div>
     <div class="en">"Don't give up, Adi'. The forest still needs you."</div></div></div>
-    <div class="tip"><img src="assets/ui/sliced/shield_leaf.png" alt=""><span><b>Tip:</b> the Rafflesia stinks up the forest and stuns the enemy for 25 seconds. Draw an animal before he wakes, or he strikes at once! Animals push Bos Tebang back. Draw fast for more damage.</span></div>
+    <div class="tip"><img src="assets/ui/sliced/shield_leaf.png" alt=""><span><b>Tip:</b> the Rafflesia stinks up the forest and stuns the enemies for 25 seconds. Draw an animal before they wake, or they strike at once! Animals push them back. Draw fast for more damage.</span></div>
   </div>
   <button class="btn go" id="retry">Try again</button>
 </div>
