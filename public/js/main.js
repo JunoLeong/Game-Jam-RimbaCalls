@@ -56,12 +56,21 @@
 
   const animalById = (id) => ANIMALS.find((a) => a.id === id);
 
+  function getLevelThreshold() {
+    if (S.level >= 3) return { score: 0.85, minFit: 0.60, minCover: 0.55, pct: 85 };
+    if (S.level === 2) return { score: 0.80, minFit: 0.55, minCover: 0.50, pct: 80 };
+    return { score: 0.70, minFit: 0.50, minCover: 0.45, pct: 70 };
+  }
+
   // ---- canvas sizing ----
   function resize() {
     const r = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
+    const nw = Math.round(r.width * dpr);
+    const nh = Math.round(r.height * dpr);
+    if (nw === canvas.width && nh === canvas.height) return;
+    canvas.width = nw;
+    canvas.height = nh;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     redraw();
   }
@@ -242,7 +251,14 @@
     refreshSelector();
     redraw();
     const a = animalById(id);
-    say(a.hint + '. Ikut garis, lukis laju-laju!', a.hint + '. Follow the line, draw fast!');
+    const th = getLevelThreshold();
+    if (S.level >= 3) {
+      say(a.name + ': Perlu 85% ketepatan untuk serang Bos Tebang!', a.en + ': Need 85% accuracy to attack Bos Tebang!');
+    } else if (S.level === 2) {
+      say(a.name + ': Lukis ikut ingatan, perlu 80% ketepatan!', a.en + ': Draw from memory, need 80% accuracy!');
+    } else {
+      say(a.name + ': Ikut garisan (perlu 70% ketepatan)!', a.en + ': Trace the outline (need 70% accuracy)!');
+    }
   }
 
   function startTimer() {
@@ -378,12 +394,6 @@
   function tier(sec) { return sec < 3 ? 3 : sec < 6 ? 2 : 1; }
   function quality(score) { return score >= 0.9 ? 'adult' : score >= 0.75 ? 'normal' : 'young'; }
 
-  function getLevelThreshold() {
-    if (S.level >= 3) return { score: 0.85, minFit: 0.60, minCover: 0.55, pct: 85 };
-    if (S.level === 2) return { score: 0.80, minFit: 0.55, minCover: 0.50, pct: 80 };
-    return { score: 0.70, minFit: 0.50, minCover: 0.45, pct: 70 };
-  }
-
   async function done() {
     if (S.busy) return;
     if (!S.selected) { say('Pilih binatang dulu.', 'Pick an animal first.'); return; }
@@ -405,14 +415,10 @@
       } else {
         ok = score >= th.score;
       }
-      $('debug').textContent = `trace ${a.id}: fit ${Math.round(t.fit * 100)}% cover ${Math.round(t.coverage * 100)}% score ${Math.round(score * 100)}% (>=${th.pct}%) | t=${seconds.toFixed(1)}`;
     } else {
       const result = Recognizer.recognize(S.stroke);
       score = result ? result.scores[S.selected] : 0;
       ok = !!result && result.best.name === S.selected && score >= th.score;
-      $('debug').textContent = (result
-        ? Object.entries(result.scores).map(([k, v]) => k + ':' + v.toFixed(2)).join('  ')
-        : 'stroke too small') + ` (>=${th.pct}%) | t=` + seconds.toFixed(1);
     }
 
     if (!ok) {
@@ -429,11 +435,13 @@
         $('threat').classList.add('hidden');
 
         if (reason === 'incomplete') {
-          say('Awas, Adi\'! Lukisan belum siap — nya nampak peluang nak serang!', 'Look out, Adi\'! The drawing wasn\'t finished — enemy is striking!');
+          say('Awas, Adi\'! Lukisan belum siap, nya nampak peluang nak serang!', 'Look out, Adi\'! The drawing wasn\'t finished, enemy is striking!');
         } else if (reason === 'offtrack') {
           say('Garis lari jauh sangat! Semangat tak sampai, jaga-jaga!', 'Stroke went wild! The spirit didn\'t awaken, watch out!');
+        } else if (S.level >= 3) {
+          say('Ketepatan tak sampai 85%! Gagal panggil, Bos Tebang serang!', 'Accuracy below 85%! Summon failed, Bos Tebang strikes!');
         } else {
-          say('Aduh, tak sempat hidupkan semangat! Awas, serangan datang!', 'The spirit didn\'t awaken in time! Watch out, incoming attack!');
+          say('Ketepatan tak sampai 80%! Gagal panggil, musuh serang!', 'Accuracy below 80%! Summon failed, enemy strikes!');
         }
 
         await sleep(650);
@@ -445,7 +453,7 @@
         S.startTime = performance.now();
         startTimer();
         redraw();
-        say('Tahan, Adi\'! Tarik nafas, fokus balik dan serang!', 'Hang in there, Adi\'! Refocus and strike back!');
+        say('Tahan, Adi\'! Ingat, perlu ' + th.pct + '% ketepatan, fokus dan serang semula!', 'Hang in there, Adi\'! Remember, need ' + th.pct + '% accuracy, refocus and strike back!');
         return;
       }
 
@@ -455,7 +463,7 @@
       } else if (reason === 'offtrack') {
         say('Garis lari sikit tu. Rapatkan lagi dengan garisan ya.', 'A bit off track. Keep your brush closer to the dotted line.');
       } else {
-        say('Cuba lagi, Adi\'. Ikut bentuk ' + a.name + ' ya pelan-pelan.', 'Try again, Adi\'. Follow the ' + a.en + ' outline smoothly.');
+        say('Cuba lagi, Adi\'. Perlu 70% ketepatan, ikut bentuk ' + a.name + ' pelan-pelan.', 'Try again, Adi\'. Need 70% accuracy, follow the ' + a.en + ' outline smoothly.');
       }
       S.stroke = [];
       S.startTime = performance.now();
@@ -503,7 +511,8 @@
     $('rimg').src = 'assets/awards/food/' + rw.img + '.png'; $('rimg').alt = rw.name;
     $('rname').textContent = rw.name; $('rsub').textContent = rw.sub;
     $('reward2').classList.toggle('hidden', S.level < 2);
-    if (S.level >= 2) { S.jala++; S.laksa++; renderItems(); } // rewards go into the pack for the next level
+    if (S.level === 1) { S.cakes = 1; }
+    else if (S.level >= 2) { S.jala = Math.max(1, S.jala + 1); S.laksa = Math.max(1, S.laksa + 1); renderItems(); } // rewards go into the pack for the next level
     $('win').classList.add('hidden');
     $('settle').classList.remove('hidden');
     Sfx.play('stars3');
@@ -765,7 +774,10 @@
   function reset() {
     applyLevel();
     S.hp = 100; S.round = 0; S.selected = null; S.stroke = []; S.busy = false; S.used = new Set(); S.log = [];
-    endFocus(); S.block = 0; S.touched = false; S.cakes = S.level >= 2 ? 1 : 0;
+    endFocus(); S.block = 0; S.touched = false;
+    S.cakes = S.level >= 2 ? 1 : 0;
+    S.jala = S.level >= 3 ? 1 : 0;
+    S.laksa = S.level >= 3 ? 1 : 0;
     S.lives = LIVES; S.shield = 0; S.pendingStun = 0; S.bossHealed = false; endStun();
     if (skillToastTimer) { clearTimeout(skillToastTimer); skillToastTimer = null; }
     const st = $('canvas-skill-toast');
@@ -825,12 +837,12 @@ const INTRO2 = [
     en: '"What? Bos Tebang has moved to Sibu?! The Rejang area?"'
   },
   {
-    bm: '"Adi\', dengar — nya dah lari ke sungai. Bakau kawasan sinun tebal, susah mok nangga."',
-    en: '"Adi\', listen — he\'s fled to the river. The mangroves there are thick, hard to see through."'
+    bm: '"Adi\', dengar, nya dah lari ke sungai. Bakau kawasan sinun tebal, susah mok nangga."',
+    en: '"Adi\', listen, he\'s fled to the river. The mangroves there are thick, hard to see through."'
   },
   {
-    bm: '"Lagi bahaya. Lagi kau mesti ingat — semangat ya dah sik nunjok jalan. Lukis dari ingatan kau."',
-    en: '"More dangerous now. And remember — the spirits won\'t guide you anymore. Draw from memory."'
+    bm: '"Lagi bahaya. Lagi kau mesti ingat, semangat ya dah sik nunjok jalan. Lukis dari ingatan kau."',
+    en: '"More dangerous now. And remember, the spirits won\'t guide you anymore. Draw from memory."'
   },
   {
     bm: '"Jangan panik. Kau boleh polah tok."',
@@ -849,8 +861,8 @@ const INTRO3 = [
     en: '"Bos Tebang... he\'s gone into the forest. Deep. Really deep."'
   },
   {
-    bm: '"Kawasan ya — orang kampung pun sik berani masuk."',
-    en: '"That area — even the villagers won\'t go in."'
+    bm: '"Kawasan ya, orang kampung pun sik berani masuk."',
+    en: '"That area, even the villagers won\'t go in."'
   },
   {
     bm: '"Tapi nya masuk juak. Sebab nya tauk kita sik akan ngikut."',
@@ -865,8 +877,8 @@ const INTRO3 = [
     en: '"This is our last fight."'
   },
   {
-    bm: '"Adi\' masuk dolok. Aku dah call orang — sidak tengah otw."',
-    en: '"You go in first. I\'ve called for backup — they\'re on their way."'
+    bm: '"Adi\' masuk dolok. Aku dah call orang, sidak tengah otw."',
+    en: '"You go in first. I\'ve called for backup, they\'re on their way."'
   },
   {
     bm: '"Apa-apa roger akak k?"',
@@ -913,17 +925,17 @@ const INTRO3 = [
     $('intro').classList.add('hidden');
     resize();
     reset();
-    if (S.level >= 3) say("Adi', ini pertarungan terakhir!", "Adi', this is the final battle!");
-    else if (S.level === 2) say("Rejang! Lukis dari ingatan kau, Adi'.", "Rejang mangrove. Draw from memory, Adi'. Orang Utan and Buaya are with you now.");
-    else say('Adi\'... Bos Tebang udah masuk hutan kitak. Pilih binatang untuk menyerang, lepas tu lukis!',
-        'Adi\'... Bos Tebang has entered our forest. Pick an animal to attack, then draw it!');
+    if (S.level >= 3) say("Pertarungan terakhir! Perlu 85% ketepatan panggil haiwan!", "Final battle! Need 85% accuracy to summon animals!");
+    else if (S.level === 2) say("Rejang! Lukis dari ingatan, capai 80% ketepatan!", "Rejang mangrove! Draw from memory, reach 80% accuracy!");
+    else say('Bos Tebang dah masuk hutan! Pilih haiwan (70% ketepatan) & lukis!',
+        'Bos Tebang is here! Pick an animal (70% accuracy) & draw!');
   }
   // Ending after the last level: Bos Tebang and his crew are arrested.
   const ENDING = [
     { bm: '"Tengok tu, Adi\'. Polis dah sampai."', en: '(Blue lights flicker through the trees.)' },
     { bm: '"Bos Tebang... semua kena tangkap. Pekerja dia, jentera dia, semua."', en: '(Bos Tebang and his whole crew are taken away in handcuffs.)' },
     { bm: '"Dia ingat hutan ni sunyi. Rupanya hutan ada kawan."' },
-    { bm: '"Kenyalang boleh terbang balik. Harimau Dahan, Orang Utan, Buaya — semua selamat."' },
+    { bm: '"Kenyalang boleh terbang balik. Harimau Dahan, Orang Utan, Buaya, semua selamat."' },
     { bm: '"Terima kasih, Adi\'. Kau memang penjaga Rimba."', en: '"Thank you, Adi\'. You are the true guardian of the Rimba."' },
   ];
   function introDone() {
@@ -963,7 +975,9 @@ const INTRO3 = [
   function playLevel(n) {
     Sfx.init(); Sfx.play('click'); Sfx.startAmbience();
     S.level = n; INTRO = INTROS()[n];
-    S.jala = n >= 2 ? 1 : 0; S.laksa = n >= 2 ? 1 : 0; // starting pack when jumping in
+    S.cakes = n >= 2 ? 1 : 0; // only Kek Lapis for Level 2; Level 3 also unlocks Jala & Laksa
+    S.jala = n >= 3 ? 1 : 0;
+    S.laksa = n >= 3 ? 1 : 0;
     $('menuopts').classList.add('hidden'); $('menumain').classList.remove('hidden');
     $('title').classList.add('hidden');
     $('intro').classList.remove('hidden');
@@ -976,6 +990,7 @@ const INTRO3 = [
 
   $('start').onclick = () => {
     S.level = 1; INTRO = INTRO1;
+    S.cakes = 0; S.jala = 0; S.laksa = 0;
     Sfx.init(); Sfx.play('click'); Sfx.startAmbience(); // audio can only start from a user gesture
     $('title').classList.add('hidden');
     $('intro').classList.remove('hidden');

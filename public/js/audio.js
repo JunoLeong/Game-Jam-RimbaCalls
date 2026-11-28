@@ -263,7 +263,12 @@
     try { localStorage.setItem('muted', m ? '1' : '0'); } catch (e) {}
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05);
     const b = document.getElementById('mute');
-    if (b) { b.textContent = m ? '🔇' : '🔊'; b.setAttribute('aria-label', m ? 'Unmute' : 'Mute'); }
+    if (b) {
+      b.textContent = '';
+      b.classList.toggle('muted', m);
+      b.setAttribute('aria-label', m ? 'Unmute' : 'Mute');
+      b.style.backgroundImage = 'url(assets/ui/sliced/icon_music_' + (m ? 'off' : 'on') + '.png)';
+    }
   }
   function toggleMute() { init(); setMuted(!muted); if (!muted) play('click'); }
 
