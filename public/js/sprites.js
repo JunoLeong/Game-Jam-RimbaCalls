@@ -8,6 +8,13 @@
     // the frightened running poses shown when the enemies are beaten (they face right, the stage flips them to run left)
     run_axe: 'enemy/run_worker_axe.png',
     run_parang: 'enemy/run_worker_parang.png',
+    // level 2: Bos Tebang's hired crew
+    chainsaw: 'enemy/worker_chainsaw.png',
+    surveyor: 'enemy/worker_surveyor.png',
+    driver: 'enemy/excavator_driver.png',
+    run_chainsaw: 'enemy/run_worker_chainsaw.png',
+    run_surveyor: 'enemy/run_worker_surveyor.png',
+    run_driver: 'enemy/run_excavator_driver.png',
     kenyalang: 'animals and plant/summon_kenyalang.png',
     harimaudahan: 'animals and plant/summon_clouded_leopard.png',
     orangutan: 'animals and plant/summon_orangutan.png',
@@ -137,8 +144,8 @@
     x.putImageData(img, 0, 0);
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
     const out = document.createElement('canvas');
-    // Downscale: sprites are shown at well under 300px, so 1024px sources only waste memory.
-    const s = Math.min(1, 320 / Math.max(cw, ch));
+    // Downscale: keep up to 720px so big sprites like the excavator stay crisp on large/retina screens
+    const s = Math.min(1, 720 / Math.max(cw, ch));
     out.width = Math.max(1, Math.round(cw * s));
     out.height = Math.max(1, Math.round(ch * s));
     const ox = out.getContext('2d');

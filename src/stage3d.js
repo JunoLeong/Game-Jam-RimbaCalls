@@ -4,6 +4,7 @@ import {
   WebGLRenderer, Scene, OrthographicCamera, PlaneGeometry, Mesh, MeshBasicMaterial,
   CanvasTexture, TextureLoader, SRGBColorSpace, Group, Points, BufferGeometry,
   Float32BufferAttribute, PointsMaterial, AdditiveBlending, Color, Vector3,
+  LinearFilter,
 } from 'three';
 
 // Stage space: x in [-1, 1] * aspect, y in [-1, 1]. Camera is orthographic so sprites stay crisp.
@@ -40,7 +41,12 @@ export function createStage(host, spriteUrl) {
     if (texCache[key]) return texCache[key];
     const url = spriteUrl(key);
     if (!url) return null;
-    const t = loader.load(url, () => { t.userData.loaded = true; (t.userData.waiting || []).forEach((fn) => fn()); });
+    const t = loader.load(url, () => {
+      t.userData.loaded = true;
+      t.minFilter = LinearFilter;
+      t.generateMipmaps = false;
+      (t.userData.waiting || []).forEach((fn) => fn());
+    });
     t.userData = { loaded: false, waiting: [] };
     t.colorSpace = SRGBColorSpace;
     return (texCache[key] = t);
@@ -57,6 +63,8 @@ export function createStage(host, spriteUrl) {
     g.globalCompositeOperation = 'source-in';
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     const w = new CanvasTexture(c);
+    w.minFilter = LinearFilter;
+    w.generateMipmaps = false;
     w.colorSpace = SRGBColorSpace;
     return (t.userData.white = w);
   }
@@ -121,8 +129,24 @@ export function createStage(host, spriteUrl) {
     }
   }
   // runScale: the running pose is drawn bigger in its picture than the standing one, so shrink it to match the standing height
-  addActor('enemy1', 'axe', 1.05 * ENEMY_SCALE, null, -0.88, { runKey: 'run_axe', runScale: 0.95 });
-  addActor('enemy2', 'parang', 1.15 * ENEMY_SCALE, ENEMY_X2, -0.92, { runKey: 'run_parang', runScale: 0.95 });
+  // slot 0 stands nearest the animals, higher slots further left
+  const CREWS = {
+    1: [['enemy2', 'parang', 1.15, -0.92, 0], ['enemy1', 'axe', 1.05, -0.88, 1]],
+    // level 2 reads left to right: excavator (back, large) / chainsaw worker (front) / surveyor (right, mid)
+    2: [['enemy2', 'surveyor', 1.1, -0.91, 0], ['enemy1', 'chainsaw', 1.4, -0.96, 1], ['enemy3', 'driver', 1.55, -0.88, 2]],
+  };
+  let crewGap = ENEMY_GAP, crewN = 2;
+  function setCrew(n) {
+    Object.values(actors).forEach((g) => { root.remove(g); if (g.userData.run) root.remove(g.userData.run); });
+    Object.keys(actors).forEach((k) => delete actors[k]);
+    const list = CREWS[n] || CREWS[1];
+    crewGap = list.length > 2 ? 0.45 : ENEMY_GAP; crewN = list.length;
+    [...list].reverse().forEach(([id, key, h, foot, slot]) => {
+      addActor(id, key, h * ENEMY_SCALE, null, foot, { runKey: 'run_' + key, runScale: 0.95 });
+      actors[id].userData.slot = slot;
+    });
+  }
+  setCrew(1);
 
   const animal = new Group();
   animal.visible = false;
@@ -179,13 +203,32 @@ export function createStage(host, spriteUrl) {
     bg.position.x = Math.sin(fx.t * 0.25) * 0.03 * aspect;
 
     // enemies: placement + each one's own idle motion
+    // slot x positions: 3 enemies spread across the stage (right to left: surveyor, chainsaw, excavator); 2 enemies keep the old pair spacing.
+    // On narrow stages enforce a minimum gap and shift the group right if the leftmost would leave the frame.
+    const crewX = [];
+    if (crewN > 2) {
+      const fr = [0.02, -0.30, -0.62], minG = 0.5, leftEdge = -aspect + 0.45;
+      for (let i = 0; i < crewN; i++) crewX[i] = i === 0 ? fr[0] * aspect : Math.min(fr[i] * aspect, crewX[i - 1] - minG);
+      const over = leftEdge - crewX[crewN - 1];
+      if (over > 0) for (let i = 0; i < crewN; i++) crewX[i] += over;
+    } else {
+      const leftEdge = -aspect + 0.38, minGap = 0.3;
+      let x2 = ENEMY_X2 * aspect, gap = crewGap;
+      if (crewN > 1) { gap = Math.min(crewGap, Math.max(minGap, (x2 - leftEdge) / (crewN - 1))); x2 = Math.max(x2, leftEdge + (crewN - 1) * gap); }
+      for (let i = 0; i < crewN; i++) crewX[i] = x2 - i * gap;
+    }
     for (const g of Object.values(actors)) {
       const u = g.userData;
       if (!u.sized) continue;
-      const baseX = u.xFrac === null ? ENEMY_X2 * aspect - ENEMY_GAP : u.xFrac * aspect;
+      const baseX = crewX[u.slot];
       let x = baseX, y = u.footY + u.height / 2, rot = 0, sx = 1, sy = 1;
       if (u.id === 'enemy2') { rot = Math.sin(fx.t * 4.5 + u.phase) * 0.07; } // parang worker sways gently
       else if (u.id === 'enemy1') { rot = Math.sin(fx.t * 1.8 + u.phase) * 0.08; } // axe worker: barely-there slow rock
+      else if (u.id === 'enemy3') { // excavator: diesel engine mechanical rumble/vibration
+        x += Math.sin(fx.t * 32) * 0.0025;
+        y += Math.cos(fx.t * 38) * 0.003;
+        rot = Math.sin(fx.t * 2.5) * 0.008;
+      }
 
       // hit shake
       if (fx.shake > 0 && u.id !== 'enemy1') x += Math.sin(fx.t * 70) * 0.05 * (fx.shake / 0.4);
@@ -196,7 +239,7 @@ export function createStage(host, spriteUrl) {
       // flee: switch to the frightened running pose and bolt off to the left (the two don't leave in perfect step)
       const run = u.run && u.run.userData.sized ? u.run : null;
       if (fx.fleeing && run) {
-        const delay = u.id === 'enemy2' ? 0 : 0.12;               // the parang worker is nearer the animals, so he bolts first
+        const delay = u.slot * 0.12;               // the parang worker is nearer the animals, so he bolts first
         const t = Math.max(0, fx.flee - delay);
         const k = Math.min(1, t / FLEE_SECONDS);
         // accelerate away: slow start, then a sprint (ease-in), well past the left edge
@@ -294,6 +337,8 @@ export function createStage(host, spriteUrl) {
       loader.load(url, (t) => { t.colorSpace = SRGBColorSpace; bg.material.map = t; bg.material.needsUpdate = true; bgTex.image = t.image; });
     },
     /** Rebuild textures after Sprites finished cutting the art. */
+    /** 1 = axe + parang workers, 2 = Bos Tebang's hired crew (three). */
+    setCrew,
     refresh() { Object.values(actors).forEach((g) => { g.userData.sized = false; }); },
     reset() {
       fx.fleeing = false; fx.flee = 0; fx.shake = 0; fx.windup = 0; fx.strike = 0; fx.charge = null; fx.fade = 0;

@@ -20,10 +20,12 @@
   // Level 2 (Rejang mangrove): everything unlocked, no script. Bos Tebang strikes back after every attack unless stunned.
   function applyLevel() {
     LOCKED.clear();
-    const bgUrl = 'assets/background/' + (S.level === 2 ? 'battle_bg_level2_river.png' : 'battle_bg.png');
+    const bgUrl = 'assets/background/' + (S.level >= 3 ? 'battle_bg_level3_boss.png' : S.level === 2 ? 'battle_bg_level2_river.png' : 'battle_bg.png');
     if (stage && stage.setBackground) stage.setBackground(bgUrl);
+    if (stage && stage.setCrew) stage.setCrew(S.level >= 2 ? 2 : 1);
+    $('hplabel').textContent = S.level >= 2 ? "Bos Tebang's Hired Crew" : "Bos Tebang's Workers";
     $('stage').style.backgroundImage = 'url(' + bgUrl + ')';
-    if (S.level === 2) {
+    if (S.level >= 2) {
       SCRIPTED = []; DEFEND_ROUND = -1; DAMAGE = { 3: 34, 2: 25, 1: 20 };
     } else {
       LOCKED.add('orangutan'); LOCKED.add('buaya');
@@ -37,6 +39,7 @@
 
   // ---- state ----
   const S = {
+    lang: 'both', // 'both' | 'bm' (Bahasa Sarawak) | 'en'
     level: 1, touched: false, flickerHide: false, flickerId: null, focusUntil: 0, focusId: null, cakes: 0, jala: 0, laksa: 0, block: 0, hp: 100, round: 0, selected: null, startTime: 0, stroke: [], drawing: false,
     busy: false, used: new Set(), log: [], timerId: null, tries: 0, lives: LIVES, shield: 0, stunUntil: 0, stunId: null, pendingStun: 0,
   };
@@ -71,7 +74,11 @@
   // ---- dialog ----
   function say(bm, en) {
     $('dialog').dataset.bm = bm; $('dialog').dataset.en = en;
-    $('dialog').innerHTML = `<div class="bm">Kak Ranger: ${bm}</div><div class="en">${en}</div>`;
+    let html = '';
+    if (S.lang === 'bm') html = `<div class="bm">Kak Ranger: ${bm}</div>`;
+    else if (S.lang === 'en') html = `<div class="en">Kak Ranger: ${en || bm}</div>`;
+    else html = `<div class="bm">Kak Ranger: ${bm}</div><div class="en">${en || ''}</div>`;
+    $('dialog').innerHTML = html;
   }
 
   // ---- selector ----
@@ -97,7 +104,7 @@
   // Which animals may be drawn this round. A scripted round allows only its animal; otherwise only the ATTACK animals,
   // so nobody can draw the Rafflesia in round 1 and skip the lesson, or waste the last round on a shield.
   const forcedId = () => (S.round < SCRIPTED.length ? SCRIPTED[S.round] : null);
-  const allowed = (a) => LOCKED.has(a.id) ? false : (forcedId() ? a.id === forcedId() : (S.level === 2 || a.type !== 'plant'));
+  const allowed = (a) => LOCKED.has(a.id) ? false : (forcedId() ? a.id === forcedId() : (S.level >= 2 || a.type !== 'plant'));
 
   function refreshSelector() {
     renderItems();
@@ -112,7 +119,7 @@
 
   // ---- level 2: the dotted guide flickers once you start drawing, unless Kak Ranger's Kek Lapis gives you focus ----
   const FOCUS_SECONDS = 60;
-  const flickering = () => S.level === 2 && S.touched && !S.focusUntil && !!S.selected;
+  const flickering = () => S.level >= 2 && S.touched && !S.focusUntil && !!S.selected;
   function syncFlicker() {
     if (flickering() && !S.flickerId) {
       S.flickerId = setInterval(() => { S.flickerHide = Math.random() < 0.55; redraw(); }, 140);
@@ -122,8 +129,8 @@
   }
   function renderItems() {
     const j = $('jala'), l = $('laksa');
-    j.classList.toggle('hidden', S.level !== 2 || (S.jala <= 0 && S.block <= 0));
-    l.classList.toggle('hidden', S.level !== 2 || S.laksa <= 0);
+    j.classList.toggle('hidden', S.level < 2 || (S.jala <= 0 && S.block <= 0));
+    l.classList.toggle('hidden', S.level < 2 || S.laksa <= 0);
     j.disabled = S.busy || S.block > 0;
     l.disabled = S.busy || S.lives >= LIVES;
     $('jalatxt').textContent = S.block > 0 ? 'Jala x' + S.block : 'Kuih Jala' + (S.jala > 1 ? ' x' + S.jala : '');
@@ -142,7 +149,7 @@
   function renderCake() {
     renderItems();
     const b = $('cake');
-    b.classList.toggle('hidden', S.level !== 2);
+    b.classList.toggle('hidden', S.level < 2);
     b.disabled = S.busy || (!S.focusUntil && S.cakes <= 0) || !!S.focusUntil;
     $('caketxt').textContent = S.focusUntil ? 'Fokus!' : S.cakes > 0 ? 'Kek Lapis' : 'Habis';
   }
@@ -377,13 +384,13 @@
       box.appendChild(row);
     });
     if (S.level === 1) box.insertAdjacentHTML('beforeend', '<div class="srow"><div><b>🔓 Unlocked:</b> Orang Utan and Buaya</div></div>');
-    const rw = S.level === 2
+    const rw = S.level >= 2
       ? { img: 'kuih_jala', name: 'Kuih Jala', sub: 'Menyekat 2 serangan musuh. Tak payah lukis Rafflesia!' }
       : { img: 'kek_lapis', name: 'Kek Lapis', sub: 'Makan dulu, baru ada power!' };
     $('rimg').src = 'assets/awards/food/' + rw.img + '.png'; $('rimg').alt = rw.name;
     $('rname').textContent = rw.name; $('rsub').textContent = rw.sub;
-    $('reward2').classList.toggle('hidden', S.level !== 2);
-    if (S.level === 2) { S.jala++; S.laksa++; renderItems(); } // rewards go into the pack for the next level
+    $('reward2').classList.toggle('hidden', S.level < 2);
+    if (S.level >= 2) { S.jala++; S.laksa++; renderItems(); } // rewards go into the pack for the next level
     $('win').classList.add('hidden');
     $('settle').classList.remove('hidden');
     Sfx.play('stars3');
@@ -460,7 +467,7 @@
       await victory();
       return;
     }
-    if (S.level === 2 && a.type !== 'plant' && !wasStunned) {
+    if (S.level >= 2 && a.type !== 'plant' && !wasStunned) {
       if (await enemyAttack()) return; // level 2: he strikes back unless the stench held him
     }
     S.busy = false;
@@ -560,7 +567,7 @@
   // so there is still a chance to draw the plant for a shield first.
   function updateThreat() {
     const el = $('threat');
-    if (S.level === 2) {
+    if (S.level >= 2) {
       if (S.stunUntil) return;
       el.classList.remove('hidden', 'soft');
       $('threattxt').textContent = 'Rafflesia stuns him. Else he strikes back!';
@@ -577,7 +584,7 @@
   function nextRoundPrompt() {
     updateThreat();
     const forced = forcedId() ? animalById(forcedId()) : null;
-    if (S.level === 2) {
+    if (S.level >= 2) {
       if (!S.stunUntil && !S.pendingStun) {
         if (S.round === 0) say('Pilih binatang, lukis dari ingatan kau!', 'Pick an animal and draw it from memory! Use the Rafflesia to stun him before he strikes back.');
         else say("Teruskan! Serang lagi, Adi'.", "Keep going! Attack again, Adi'.");
@@ -619,7 +626,7 @@
   function reset() {
     applyLevel();
     S.hp = 100; S.round = 0; S.selected = null; S.stroke = []; S.busy = false; S.used = new Set(); S.log = [];
-    endFocus(); S.block = 0; S.touched = false; S.cakes = S.level === 2 ? 1 : 0;
+    endFocus(); S.block = 0; S.touched = false; S.cakes = S.level >= 2 ? 1 : 0;
     S.lives = LIVES; S.shield = 0; S.pendingStun = 0; endStun();
     renderStatus(); renderCake();
     clearInterval(S.timerId);
@@ -642,24 +649,106 @@
   $('skillsbtn').onclick = () => { Sfx.init(); Sfx.play('click'); $('menumain').classList.add('hidden'); $('menuskills').classList.remove('hidden'); };
   $('skillsback').onclick = () => { Sfx.play('click'); $('menuskills').classList.add('hidden'); $('menumain').classList.remove('hidden'); };
   // ---- opening dialogue (after Start) ----
-  let INTRO = [
-    { bm: '"Adi\'... kau boleh dengar tak? Rimba kita dalam bahaya."', en: '(Can you hear it? Our forest is in danger.)' },
-    { en: '"Bos Tebang and his crew are moving in. Chain saws. Excavators. They won\'t stop."' },
-    { en: '"But the forest has its own magic. Draw the animals, really draw them, and they will come to life."' },
-    { en: '"Kenyalang will strike from the sky. Harimau Dahan will leap from the shadows. Even Rafflesia has its ways."' },
-    { en: '"You are the last guardian, Adi\'. Rimba calls."' },
-  ];
-  const INTRO2 = [
-    { en: '(Phone rings)', bm: '"Sat sat, ada call..."' },
-    { bm: '"Ha? Bos Tebang dah gerak ke Sibu?! Kawasan Rejang?"' },
-    { bm: '"Adik, dengar — dia dah lari ke sungai. Mangrove kawasan sana tebal, susah nak nampak."' },
-    { bm: '"Lagi bahaya. Lagi kau kena ingat — spirits tu dah tak tunjuk jalan. Lukis dari ingatan kau."' },
-    { bm: '"Jangan panic. Kau boleh buat ni."', en: '(hangs up, looks at you)' },
-    { bm: '"Jom. Rimba still calls."' },
-  ];
+  let INTRO1, INTRO = INTRO1 = [
+  {
+    bm: '"Adi\'... kau boleh dengar sik? Rimba kita dalam bahaya."',
+    en: '"Adi\'... can you hear it? Our forest is in danger."'
+  },
+  {
+    bm: '"Bos Tebang dengan geng-geng nya dah masuk. Chainsaw. Excavator. Sidak sik akan berhenti."',
+    en: '"Bos Tebang and his crew are moving in. Chainsaws. Excavators. They won\'t stop."'
+  },
+  {
+    bm: '"Tapi hutan tok ada kuasa nya empun. Lukis haiwan-haiwan ya, lukis bena-bena, sidak akan hidup."',
+    en: '"But the forest has its own magic. Draw the animals, really draw them, and they will come to life."'
+  },
+  {
+    bm: '"Kenyalang akan nyerang dari langit. Harimau Dahan akan ngelumpat dari bayang. Rafflesia pun ada cara nya."',
+    en: '"Kenyalang will strike from the sky. Harimau Dahan will leap from the shadows. Even Rafflesia has its ways."'
+  },
+  {
+    bm: '"Amik pen tok. Nenek aku tinggalkan untuk rimba tok. Sekarang giliran kita jaga."',
+    en: '"Take this pen. My grandma left it for this forest. Now it\'s our turn to protect it."'
+  },
+];
+
+const INTRO2 = [
+  {
+    bm: '"Kejap-kejap, ada call..."',
+    en: '(Phone rings)'
+  },
+  {
+    bm: '"Ha? Bos Tebang dah gerak ke Sibu?! Kawasan Rejang?"',
+    en: '"What? Bos Tebang has moved to Sibu?! The Rejang area?"'
+  },
+  {
+    bm: '"Adi\', dengar — nya dah lari ke sungai. Bakau kawasan sinun tebal, susah mok nangga."',
+    en: '"Adi\', listen — he\'s fled to the river. The mangroves there are thick, hard to see through."'
+  },
+  {
+    bm: '"Lagi bahaya. Lagi kau mesti ingat — semangat ya dah sik nunjok jalan. Lukis dari ingatan kau."',
+    en: '"More dangerous now. And remember — the spirits won\'t guide you anymore. Draw from memory."'
+  },
+  {
+    bm: '"Jangan panik. Kau boleh polah tok."',
+    en: '"Don\'t panic. You can do this."',
+    note: '(hangs up, looks at you)'
+  },
+  {
+    bm: '"Bah, jom. Rimba masih manggil."',
+    en: '"Come on. Rimba still calls."'
+  },
+];
+
+const INTRO3 = [
+  {
+    bm: '"Bos Tebang... nya masuk dalam hutan. Dalam gilak."',
+    en: '"Bos Tebang... he\'s gone into the forest. Deep. Really deep."'
+  },
+  {
+    bm: '"Kawasan ya — orang kampung pun sik berani masuk."',
+    en: '"That area — even the villagers won\'t go in."'
+  },
+  {
+    bm: '"Tapi nya masuk juak. Sebab nya tauk kita sik akan ngikut."',
+    en: '"But he went in anyway. Because he knew we wouldn\'t follow."'
+  },
+  {
+    bm: '"Kita mesti buktikan nya salah."',
+    en: '"We have to prove him wrong."'
+  },
+  {
+    bm: '"Tok pertarungan terakhir kita."',
+    en: '"This is our last fight."'
+  },
+  {
+    bm: '"Adi\' masuk dolok. Aku dah call orang — sidak tengah otw."',
+    en: '"You go in first. I\'ve called for backup — they\'re on their way."'
+  },
+  {
+    bm: '"Apa-apa roger akak k?"',
+    en: '"Anything comes up, roger me, k?"'
+  },
+];
+
   let introIdx = 0;
   // Size the text area to the longest page once, so the box doesn't jump between pages but has no dead space.
-  const introHtml = (l) => (l.bm ? `<div class="bm">${l.bm}</div>` : '') + (l.en ? `<div class="en">${l.en}</div>` : '') + (l.big ? `<div class="big">${l.big}</div>` : '');
+  function introHtml(l) {
+    let out = '';
+    if (S.lang === 'bm') {
+      if (l.bm) out += `<div class="bm">${l.bm}</div>`;
+      else if (l.en) out += `<div class="bm">${l.en}</div>`;
+    } else if (S.lang === 'en') {
+      if (l.en) out += `<div class="en">${l.en}</div>`;
+      else if (l.bm) out += `<div class="en">${l.bm}</div>`;
+    } else {
+      if (l.bm) out += `<div class="bm">${l.bm}</div>`;
+      if (l.en) out += `<div class="en">${l.en}</div>`;
+    }
+    if (l.note) out += `<div class="en" style="opacity:.6;font-size:15px;margin-top:4px">${l.note}</div>`;
+    if (l.big) out += `<div class="big">${l.big}</div>`;
+    return out;
+  }
   function fitIntroHeight() {
     const el = $('introline');
     el.style.minHeight = '0';
@@ -681,32 +770,93 @@
     $('intro').classList.add('hidden');
     resize();
     reset();
-    if (S.level === 2) say("Rejang! Lukis dari ingatan kau, Adi'.", "Rejang mangrove. Draw from memory, Adi'. Orang Utan and Buaya are with you now.");
+    if (S.level >= 3) say("Adi', ini pertarungan terakhir!", "Adi', this is the final battle!");
+    else if (S.level === 2) say("Rejang! Lukis dari ingatan kau, Adi'.", "Rejang mangrove. Draw from memory, Adi'. Orang Utan and Buaya are with you now.");
     else say('Adi\'... Bos Tebang udah masuk hutan kitak. Pilih binatang untuk menyerang, lepas tu lukis!',
         'Adi\'... Bos Tebang has entered our forest. Pick an animal to attack, then draw it!');
   }
+  // Ending after the last level: Bos Tebang and his crew are arrested.
+  const ENDING = [
+    { bm: '"Tengok tu, Adi\'. Polis dah sampai."', en: '(Blue lights flicker through the trees.)' },
+    { bm: '"Bos Tebang... semua kena tangkap. Pekerja dia, jentera dia, semua."', en: '(Bos Tebang and his whole crew are taken away in handcuffs.)' },
+    { bm: '"Dia ingat hutan ni sunyi. Rupanya hutan ada kawan."' },
+    { bm: '"Kenyalang boleh terbang balik. Harimau Dahan, Orang Utan, Buaya — semua selamat."' },
+    { bm: '"Terima kasih, Adi\'. Kau memang penjaga Rimba."', en: '"Thank you, Adi\'. You are the true guardian of the Rimba."' },
+  ];
+  function introDone() {
+    if (INTRO === ENDING) { $('intro').classList.add('hidden'); $('end').classList.remove('hidden'); Sfx.play('win'); return; }
+    startGame();
+  }
   function introNext() {
     Sfx.play('click');
-    if (introIdx >= INTRO.length - 1) { startGame(); return; }
+    if (introIdx >= INTRO.length - 1) { introDone(); return; }
     introIdx++; showIntroLine();
   }
   $('intronext').onclick = introNext;
   $('introline').onclick = introNext;
-  $('introskip').onclick = () => { Sfx.play('click'); startGame(); };
+  $('introskip').onclick = () => { Sfx.play('click'); introDone(); };
+
+  // Options menu: language switcher + jump straight to a level (its intro dialogue plays first).
+  const LANG_LABELS = {
+    both: 'Language: Both (Dwi)',
+    bm: 'Language: Bahasa Sarawak',
+    en: 'Language: English',
+  };
+  const LANG_ORDER = ['both', 'bm', 'en'];
+
+  function updateLangBtn() {
+    $('langtoggle').textContent = LANG_LABELS[S.lang] || LANG_LABELS.both;
+  }
+
+  $('langtoggle').onclick = () => {
+    Sfx.play('click');
+    const idx = LANG_ORDER.indexOf(S.lang);
+    S.lang = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
+    updateLangBtn();
+  };
+  updateLangBtn();
+
+  const INTROS = () => ({ 1: INTRO1, 2: INTRO2, 3: INTRO3 });
+  function playLevel(n) {
+    Sfx.init(); Sfx.play('click'); Sfx.startAmbience();
+    S.level = n; INTRO = INTROS()[n];
+    S.jala = n >= 2 ? 1 : 0; S.laksa = n >= 2 ? 1 : 0; // starting pack when jumping in
+    $('menuopts').classList.add('hidden'); $('menumain').classList.remove('hidden');
+    $('title').classList.add('hidden');
+    $('intro').classList.remove('hidden');
+    fitIntroHeight();
+    introIdx = 0; showIntroLine();
+  }
+  document.querySelectorAll('#menuopts [data-level]').forEach((b) => { b.onclick = () => playLevel(+b.dataset.level); });
+  $('optbtn').onclick = () => { Sfx.init(); Sfx.play('click'); updateLangBtn(); $('menumain').classList.add('hidden'); $('menuopts').classList.remove('hidden'); };
+  $('optback').onclick = () => { Sfx.play('click'); $('menuopts').classList.add('hidden'); $('menumain').classList.remove('hidden'); };
 
   $('start').onclick = () => {
+    S.level = 1; INTRO = INTRO1;
     Sfx.init(); Sfx.play('click'); Sfx.startAmbience(); // audio can only start from a user gesture
     $('title').classList.add('hidden');
     $('intro').classList.remove('hidden');
     fitIntroHeight();
     introIdx = 0; showIntroLine();
   };
-  $('tosettle').onclick = () => { Sfx.play('click'); showSettlement(); };
+  $('tosettle').onclick = () => {
+    Sfx.play('click');
+    if (S.level >= 3) { // last level: play the ending instead of the next-level reward screen
+      $('win').classList.add('hidden');
+      INTRO = ENDING;
+      $('intro').classList.remove('hidden');
+      fitIntroHeight();
+      introIdx = 0; showIntroLine();
+      return;
+    }
+    showSettlement();
+  };
+  $('endagain').onclick = () => { Sfx.duck(false); Sfx.play('click'); $('end').classList.add('hidden'); S.level = 1; INTRO = INTRO1; $('title').classList.remove('hidden'); };
   // No level 2 yet: Next level restarts from the first level for now.
   $('nextlevel').onclick = () => {
     Sfx.duck(false); Sfx.play('click'); $('settle').classList.add('hidden');
-    S.level = 2; // levels 2+ replay the Rejang mangrove level for now
-    INTRO = INTRO2;
+    S.level = Math.min(3, S.level + 1); // level 3 is the last one for now: Next level replays it
+    INTRO = S.level >= 3 ? INTRO3 : INTRO2;
     $('intro').classList.remove('hidden');
     fitIntroHeight();
     introIdx = 0; showIntroLine();

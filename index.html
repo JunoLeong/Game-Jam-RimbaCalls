@@ -314,12 +314,21 @@
     <button class="btn go start" id="start" aria-label="Start" style="flex:none">Start</button>
     <button class="btn" id="howbtn">How to play</button>
     <button class="btn" id="skillsbtn">Your Magic</button>
+    <button class="btn" id="optbtn">Options</button>
   </div>
   <div class="menucontent hidden" id="menuskills">
     <h1>Your Magic</h1>
     <p class="tag">Animals and plants you can call. Save the forest to unlock them.</p>
     <div class="menucards"><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div><div class="animalbtn disabled"><span class="em">🔒</span><span>???</span><span class="kind">Locked</span></div></div>
     <button class="btn go" id="skillsback">Back</button>
+  </div>
+  <div class="menucontent hidden" id="menuopts">
+    <h1>Options</h1>
+    <button class="btn" id="langtoggle">Language: Both (Dwi)</button>
+    <button class="btn go" data-level="1">Level 1: Hutan</button>
+    <button class="btn go" data-level="2">Level 2: Rejang</button>
+    <button class="btn go" data-level="3">Level 3: Final battle</button>
+    <button class="btn" id="optback">Back</button>
   </div>
   <div class="menucontent hidden" id="menuhow">
     <h1>How to play</h1>
@@ -351,6 +360,16 @@
   <p class="bm">"Bagus, Adi'. Hutan selamat hari ini."</p>
   <p style="opacity:.7;font-style:italic">"Well done, Adi'. The forest is safe today."</p>
   <button class="btn go" id="tosettle">Continue</button>
+</div>
+
+<div class="overlay hidden" id="end">
+  <div class="menubg"></div>
+  <div class="menucontent" style="position:relative;z-index:2">
+    <h1 class="logo">Tamat</h1>
+    <p class="tag">Bos Tebang and his crew were arrested. The forest is safe.</p>
+    <p class="bm">"Rimba selamat. Terima kasih, Adi'."</p>
+    <button class="btn go" id="endagain">Play again</button>
+  </div>
 </div>
 
 <div class="overlay hidden" id="settle">
