@@ -974,7 +974,7 @@ const INTRO3 = [
     { bm: '"Bos Tebang... semua kena tangkap. Pekerja dia, jentera dia, semua."', en: '"Bos Tebang... they\'re all arrested. His workers, his machines, everything."', note: '(Bos Tebang and his whole crew are taken away in handcuffs)' },
     { bm: '"Dia ingat hutan ni sunyi. Rupanya hutan ada kawan."', en: '"He thought this forest was empty. Turns out the forest has friends."' },
     { bm: '"Kenyalang boleh terbang balik. Harimau Dahan, Orang Utan, Buaya, semua selamat."', en: '"The Kenyalang can fly back. Clouded Leopard, Orangutan, Crocodile... all are safe."' },
-    { bm: '"Terima kasih, Adi\'. Kau memang penjaga Rimba."', en: '"Thank you, Adi\'. You truly are the guardian of the Rimba."' },
+    { bm: '"Terima kasih, Adi\'. Rimba tok... nya ingat kau."', en: '"Thank you, Adi\'. The forest... it will remember you."' },
   ];
 
   // Level 3 Bad Ending sequence — strictly driven by user clicks, NO auto-advancement
