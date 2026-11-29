@@ -164,8 +164,13 @@
   /* narrow / portrait screens: the figure stands above the box instead of beside it, so the box keeps its full width */
   @media (max-width: 560px), (orientation: portrait) and (max-width: 700px) {
     .introrow { flex-direction: column; align-items: center; gap: 0; width: 100%; }
-    .introhero { height: min(34vh, 300px); margin: 0 0 -10px; }
-    .introbox { flex: none; width: min(94vw, 440px); max-width: none; margin-bottom: 0; }
+    .introhero { height: min(42vh, 360px); margin: 0 0 -10px; }
+    .introbox { flex: none; width: min(94vw, 440px); max-width: none; margin-bottom: 0; padding: 12px 18px 10px; }
+    .introbox .line .bm { font-size: 17px; margin-bottom: 4px; line-height: 1.3; }
+    .introbox .line .en { font-size: 14px; line-height: 1.25; }
+    .introfoot { gap: 6px; margin-top: 6px; padding-top: 6px; }
+    .introfoot .btn { min-width: 90px !important; font-size: 16px; padding: 5px 12px 6px; }
+    .introfoot .dots { font-size: 13px; letter-spacing: 2px; }
   }
   .introbox .line { min-height: 0; line-height: 1.3; cursor: pointer; }
   .introbox .line .bm { font-weight: bold; margin-bottom: 6px; }
@@ -176,7 +181,7 @@
   .introfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #8b6340; }
   .introfoot .btn { min-width: 110px !important; font-size: 18px; padding: 6px 14px 7px; }
   .introfoot .skip { background: none; border: 0; color: #6b4423; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; opacity: .7; }
-  .introfoot .dots { color: #8b6340; letter-spacing: 3px; font-size: 14px; }
+  .introfoot .dots { color: #8b6340; letter-spacing: 2.5px; font-size: 13px; white-space: nowrap; flex: 1; text-align: center; overflow: hidden; }
   .reward { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .reward::before { content: ""; position: absolute; top: 50%; left: 50%; width: 260px; height: 260px; margin: -150px 0 0 -130px; background: radial-gradient(circle, rgba(255,214,90,.75) 0%, rgba(255,190,60,.3) 40%, transparent 70%); animation: glowpulse 1.8s ease-in-out infinite; z-index: 0; }
   .reward img { position: relative; z-index: 1; width: 120px; height: auto; max-height: 120px; object-fit: contain; animation: rewardpop .8s cubic-bezier(.2,1.6,.4,1) both, floaty 2.4s ease-in-out .8s infinite; filter: drop-shadow(0 0 14px #ffd25a) drop-shadow(0 0 28px #ffb400); }
@@ -206,6 +211,67 @@
   .losebox .tip { display: flex; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px dashed #8b6340; }
   .losebox .tip img { height: 34px; width: auto; flex: none; }
   .losebox .tip b { color: #8b1a1a; }
+
+  /* ---- Level 3 Bad Ending ---- */
+  #badend {
+    background: #0f160f;
+    overflow: hidden;
+    justify-content: flex-end;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    transition: opacity 1.6s ease-in-out;
+  }
+  #badend .menubg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(4, 8, 4, 0.72), rgba(4, 8, 4, 0.92)), url(assets/background/battle_bg_level3_boss.png) center 62% / cover no-repeat;
+    animation: bgdrift 20s ease-in-out infinite alternate;
+  }
+  #badend.darken-slow {
+    animation: fadeToDark 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  @keyframes fadeToDark {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  /* Call badge in dialogue box */
+  .call-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: #8b1a1a;
+    font-style: italic;
+    font-weight: normal;
+    margin-left: 6px;
+    opacity: 0.9;
+    white-space: nowrap;
+    background: rgba(139, 26, 26, 0.08);
+    padding: 2px 7px;
+    border-radius: 8px;
+    border: 1px solid rgba(139, 26, 26, 0.18);
+  }
+  .ring-pulse {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #c23b22;
+    box-shadow: 0 0 6px #c23b22;
+    animation: dotpulse 1.4s ease-in-out infinite;
+  }
+  @keyframes dotpulse {
+    0%, 100% { transform: scale(0.9); opacity: 0.6; }
+    50% { transform: scale(1.3); opacity: 1; }
+  }
+  .btn-badretry {
+    min-width: 170px !important;
+    animation: retryglow 2s ease-in-out infinite;
+  }
+  @keyframes retryglow {
+    0%, 100% { filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+    50% { filter: drop-shadow(0 0 10px rgba(255,210,80,.6)); }
+  }
 
   /* ---- Responsive ---- */
   /* Safe areas (notched phones) */
@@ -473,6 +539,7 @@
     <h1 class="logo">Tamat</h1>
     <p class="tag">Bos Tebang and his crew were arrested. The forest is safe.</p>
     <p class="bm">"Rimba selamat. Terima kasih, Adi'."</p>
+    <p class="en" style="opacity:.8;font-style:italic">"The forest is safe. Thank you, Adi'."</p>
     <button class="btn go" id="endagain">Play again</button>
   </div>
 </div>
@@ -493,6 +560,27 @@
     <div class="tip"><img src="assets/ui/sliced/shield_leaf.png" alt=""><span><b>Tip:</b> the Rafflesia stinks up the forest and stuns the enemies for 25 seconds. Draw an animal before they wake, or they strike at once! Animals push them back. Draw fast for more damage.</span></div>
   </div>
   <button class="btn go" id="retry">Try again</button>
+</div>
+
+<div class="overlay hidden" id="badend">
+  <div class="menubg"></div>
+  <img class="leaf" src="assets/animals%20and%20plant/leaves_sliced/leaf_round.png" alt="" draggable="false" style="left:12%;--w:42px;--delay:0s;--dur:20s;--dx:30px;--spin:160deg;opacity:.5">
+  <img class="leaf" src="assets/animals%20and%20plant/leaves_sliced/leaf_curled.png" alt="" draggable="false" style="left:76%;--w:36px;--delay:5s;--dur:19s;--dx:25px;--spin:210deg;opacity:.5">
+
+  <div class="introrow" id="badend-dialog">
+    <img class="introhero" id="badend-hero" src="assets/kak_ranger_sad_full.png" alt="Kak Ranger" draggable="false" style="filter: brightness(0.85) drop-shadow(0 4px 10px rgba(0,0,0,.8));">
+    <div class="introbox" id="badend-introbox">
+      <div class="who" id="badend-who">
+        <b class="nm">Kak Ranger</b>
+      </div>
+      <div class="line" id="badend-line"></div>
+      <div class="introfoot">
+        <button class="skip" id="badend-skip">Skip</button>
+        <span class="dots" id="badend-dots"></span>
+        <button class="btn go" id="badend-next">Next</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <button id="backbtn" class="hidden" aria-label="Back to menu" title="Back to menu"></button>

@@ -156,6 +156,21 @@
     // "wah wah wah waaah" sad trombone
     lose() { [[311, 0], [293, 0.38], [277, 0.76]].forEach(([f, d]) => tone(f, f * 0.97, 0.36, { type: 'sawtooth', vol: 0.25, lp: 900, bp: [500, 900, 2], delay: d }));
       tone(262, 175, 1.1, { type: 'sawtooth', vol: 0.28, lp: 900, vib: [6, 8], delay: 1.14 }); },
+    phoneRing() {
+      if (!ac) return;
+      const t = ac.currentTime;
+      tone(400, 400, 0.36, { type: 'sine', vol: 0.18, at: t });
+      tone(450, 450, 0.36, { type: 'sine', vol: 0.18, at: t });
+      tone(400, 400, 0.36, { type: 'sine', vol: 0.18, at: t + 0.52 });
+      tone(450, 450, 0.36, { type: 'sine', vol: 0.18, at: t + 0.52 });
+      [0, 0.52].forEach((d) => tone(120, 120, 0.34, { type: 'sawtooth', vol: 0.12, lp: 400, at: t + d }));
+    },
+    distantKenyalang() {
+      if (!ac) return;
+      noise(0.65, { type: 'bandpass', f0: 380, f1: 180, vol: 0.09, q: 0.8, attack: 0.2 });
+      [0, 0.16, 0.32].forEach((d, i) => tone(460 + i * 45, 330, 0.12, { type: 'sawtooth', vol: 0.12, bp: [700, 1200, 2.5], lp: 850, delay: d }));
+      tone(310, 620, 0.65, { type: 'sawtooth', vol: 0.15, bp: [600, 1300, 2], lp: 950, delay: 0.5, vib: [10, 16] });
+    },
   };
 
   // Drawing is silent on purpose: the battle music carries the scene.
@@ -220,6 +235,7 @@
   }
   function startMusic() {
     if (!ac || musicOn) return;
+    if (musicBus) musicBus.gain.setTargetAtTime(0.38, ac.currentTime, 0.2);
     musicOn = true; nextBar = ac.currentTime + 0.1; musicTick();
   }
   function tension(on) { hype = !!on; } // extra-busy drums while the stun timer runs
@@ -227,6 +243,7 @@
   function duck(on) { if (musicBus) musicBus.gain.setTargetAtTime(on ? 0.06 : 0.38, ac.currentTime, 0.15); }
 
   // ---- ambience: wind + insects + random birds/frogs, under the music ----
+  let ambNodes = [];
   function ambienceTick() {
     if (!ambOn || !ac) return;
     if (!muted) {
@@ -243,9 +260,12 @@
   }
   function startAmbience() {
     if (!ac) return;
+    if (ambBus) ambBus.gain.setTargetAtTime(0.5, ac.currentTime, 0.2);
     startMusic();
     if (ambOn) return;
     ambOn = true;
+    ambNodes.forEach((n) => { try { n.stop(); n.disconnect(); } catch (e) {} });
+    ambNodes = [];
     const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
     src.buffer = noiseBuf; src.loop = true;
     f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0.035;
@@ -255,7 +275,69 @@
     ins.buffer = noiseBuf; ins.loop = true; bf.type = 'bandpass'; bf.frequency.value = 5200; bf.Q.value = 8;
     ig.gain.value = 0.01; tl.frequency.value = 9; tg.gain.value = 0.008; tl.connect(tg); tg.connect(ig.gain); tl.start();
     ins.connect(bf); bf.connect(ig); ig.connect(ambBus); ins.start();
+    ambNodes = [src, ins, lfo, tl];
     ambienceTick();
+  }
+
+  // Fade out both ambience and music to silence (for Level 3 Bad Ending)
+  function stopForest(dur) {
+    if (!ac) return;
+    dur = dur || 2.0;
+    if (musicBus) musicBus.gain.setTargetAtTime(0.0001, ac.currentTime, dur / 3);
+    if (ambBus) ambBus.gain.setTargetAtTime(0.0001, ac.currentTime, dur / 3);
+    if (ambTimer) { clearTimeout(ambTimer); ambTimer = null; }
+    if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
+    setTimeout(() => {
+      ambOn = false;
+      musicOn = false;
+      ambNodes.forEach((n) => { try { n.stop(); n.disconnect(); } catch (e) {} });
+      ambNodes = [];
+    }, dur * 1000);
+  }
+
+  // Synthesise lorry diesel engine chug fading into the far distance
+  function lorryFade(dur) {
+    if (!ac || muted) return;
+    dur = dur || 4.8;
+    const t = ac.currentTime;
+    const osc1 = ac.createOscillator(), osc2 = ac.createOscillator();
+    const g = ac.createGain(), lp = ac.createBiquadFilter();
+
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(54, t);
+    osc1.frequency.exponentialRampToValueAtTime(28, t + dur);
+
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(108, t);
+    osc2.frequency.exponentialRampToValueAtTime(56, t + dur);
+
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(360, t);
+    lp.frequency.exponentialRampToValueAtTime(65, t + dur);
+
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.36, t + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    osc1.connect(lp);
+    osc2.connect(lp);
+    lp.connect(g);
+    g.connect(sfxBus);
+
+    if (noiseBuf) {
+      const nSrc = ac.createBufferSource(), nF = ac.createBiquadFilter(), nG = ac.createGain();
+      nSrc.buffer = noiseBuf; nSrc.loop = true;
+      nF.type = 'lowpass'; nF.frequency.setValueAtTime(280, t);
+      nF.frequency.exponentialRampToValueAtTime(50, t + dur);
+      nG.gain.setValueAtTime(0.001, t);
+      nG.gain.exponentialRampToValueAtTime(0.22, t + 0.3);
+      nG.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      nSrc.connect(nF); nF.connect(nG); nG.connect(sfxBus);
+      nSrc.start(t); nSrc.stop(t + dur + 0.1);
+    }
+
+    osc1.start(t); osc1.stop(t + dur + 0.1);
+    osc2.start(t); osc2.stop(t + dur + 0.1);
   }
 
   function setMuted(m) {
@@ -272,7 +354,7 @@
   }
   function toggleMute() { init(); setMuted(!muted); if (!muted) play('click'); }
 
-  root.Sfx = { init, play, scratch, penDown, startAmbience, tension, duck, setMuted, toggleMute, isMuted: () => muted };
+  root.Sfx = { init, play, scratch, penDown, startAmbience, tension, duck, setMuted, toggleMute, isMuted: () => muted, stopForest, lorryFade };
 
   document.addEventListener('DOMContentLoaded', () => {
     const b = document.getElementById('mute');

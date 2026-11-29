@@ -731,6 +731,10 @@
     if (S.lives <= 0) {
       S.busy = true;
       $('backbtn').classList.add('hidden');
+      if (S.level >= 3) {
+        await playBadEnding();
+        return true;
+      }
       const done = 100 - S.hp;
       $('loseprog').textContent = done > 0
         ? `You pushed Bos Tebang back ${done}% of the way. So close!`
@@ -966,12 +970,179 @@ const INTRO3 = [
   }
   // Ending after the last level: Bos Tebang and his crew are arrested.
   const ENDING = [
-    { bm: '"Tengok tu, Adi\'. Polis dah sampai."', en: '(Blue lights flicker through the trees.)' },
-    { bm: '"Bos Tebang... semua kena tangkap. Pekerja dia, jentera dia, semua."', en: '(Bos Tebang and his whole crew are taken away in handcuffs.)' },
-    { bm: '"Dia ingat hutan ni sunyi. Rupanya hutan ada kawan."' },
-    { bm: '"Kenyalang boleh terbang balik. Harimau Dahan, Orang Utan, Buaya, semua selamat."' },
-    { bm: '"Terima kasih, Adi\'. Kau memang penjaga Rimba."', en: '"Thank you, Adi\'. You are the true guardian of the Rimba."' },
+    { bm: '"Tengok tu, Adi\'. Polis dah sampai."', en: '"Look, Adi\'. The police have arrived."', note: '(Blue lights flicker through the trees)' },
+    { bm: '"Bos Tebang... semua kena tangkap. Pekerja dia, jentera dia, semua."', en: '"Bos Tebang... they\'re all arrested. His workers, his machines, everything."', note: '(Bos Tebang and his whole crew are taken away in handcuffs)' },
+    { bm: '"Dia ingat hutan ni sunyi. Rupanya hutan ada kawan."', en: '"He thought this forest was empty. Turns out the forest has friends."' },
+    { bm: '"Kenyalang boleh terbang balik. Harimau Dahan, Orang Utan, Buaya, semua selamat."', en: '"The Kenyalang can fly back. Clouded Leopard, Orangutan, Crocodile... all are safe."' },
+    { bm: '"Terima kasih, Adi\'. Kau memang penjaga Rimba."', en: '"Thank you, Adi\'. You truly are the guardian of the Rimba."' },
   ];
+
+  // Level 3 Bad Ending sequence — strictly driven by user clicks, NO auto-advancement
+  const BAD_ENDING_PAGES = [
+    // 0: Rimba dah senyap
+    {
+      who: "Rimba",
+      bm: '"Rimba dah senyap."',
+      en: '"The forest has gone silent."',
+      note: "(Hanya deruman lori kedengaran... semakin jauh)",
+      sound: () => Sfx.lorryFade(4.8)
+    },
+    // 1: Phone call rings, Kak Ranger silent
+    {
+      who: "Kak Ranger",
+      call: true,
+      bm: '"..."',
+      en: '"..."',
+      note: "(Kak Ranger diam seketika / Kak Ranger is silent for a moment)",
+      sound: () => Sfx.play('phoneRing')
+    },
+    // 2:
+    {
+      who: "Kak Ranger",
+      call: true,
+      bm: '"Adi\'... akak sik tauk nak cakap apa."',
+      en: '"Adi\'... I don\'t know what to say."'
+    },
+    // 3:
+    {
+      who: "Kak Ranger",
+      call: true,
+      bm: '"Sidak dah masuk. Pokok-pokok ya... dah sik ada."',
+      en: '"They got in. The trees... they\'re gone."'
+    },
+    // 4:
+    {
+      who: "Kak Ranger",
+      call: true,
+      bm: '"Tapi rimba tok pernah benar-benar hilang."',
+      en: '"But a forest never truly disappears."'
+    },
+    // 5:
+    {
+      who: "Kak Ranger",
+      call: true,
+      bm: '"Selagi ada orang yang ingat — nya masih hidup."',
+      en: '"As long as someone remembers — it still lives."'
+    },
+    // 6:
+    {
+      who: "Kak Ranger",
+      call: true,
+      bm: '"Kita cuba agik, Adi\'."',
+      en: '"We try again, Adi\'."'
+    },
+    // 7: Distant Kenyalang cry
+    {
+      who: "Kenyalang",
+      bm: '(Jauh di sana, kedengaran sahutan Kenyalang. Jauh... tapi masih ada.)',
+      en: '(In the distance, a faint cry of the Kenyalang. Far away. But still there.)',
+      isEnd: true,
+      sound: () => Sfx.play('distantKenyalang')
+    }
+  ];
+
+  let badEndIdx = 0;
+
+  function getRetryLabel() {
+    if (S.lang === 'bm') return 'Cuba agik';
+    if (S.lang === 'en') return 'Try again';
+    return 'Cuba agik — Try again';
+  }
+
+  function showBadEndLine() {
+    const p = BAD_ENDING_PAGES[badEndIdx];
+    if (!p) return;
+
+    if (p.sound) p.sound();
+
+    // Update who header
+    const whoEl = $('badend-who');
+    if (p.call) {
+      whoEl.innerHTML = '<b class="nm">Kak Ranger</b><span class="call-badge"><span class="ring-pulse"></span>Panggilan telefon • Phone call</span>';
+    } else if (p.who === 'Rimba') {
+      whoEl.innerHTML = '<b class="nm" style="color:#6b4423">Rimba</b>';
+    } else if (p.who === 'Kenyalang') {
+      whoEl.innerHTML = '<b class="nm" style="color:#8b1a1a">Kenyalang</b>';
+    } else {
+      whoEl.innerHTML = '<b class="nm">Kak Ranger</b>';
+    }
+
+    // Update dialogue line
+    const el = $('badend-line');
+    el.innerHTML = introHtml(p);
+    el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade');
+
+    // Update dots (no space between characters so it never wraps on mobile)
+    const dotsEl = $('badend-dots');
+    dotsEl.textContent = BAD_ENDING_PAGES.map((_, i) => (i === badEndIdx ? '●' : '○')).join('');
+
+    // Update button
+    const nextBtn = $('badend-next');
+    const skipBtn = $('badend-skip');
+    if (p.isEnd) {
+      nextBtn.textContent = getRetryLabel();
+      nextBtn.classList.add('btn-badretry');
+      skipBtn.classList.add('hidden');
+    } else {
+      nextBtn.textContent = 'Next';
+      nextBtn.classList.remove('btn-badretry');
+      skipBtn.classList.remove('hidden');
+    }
+  }
+
+  function badEndNext() {
+    Sfx.play('click');
+    const p = BAD_ENDING_PAGES[badEndIdx];
+    if (p && p.isEnd) {
+      // User pressed [ Cuba agik — Try again ]
+      $('badend').classList.add('hidden');
+      $('badend').classList.remove('darken-slow');
+      $('backbtn').classList.remove('hidden');
+      Sfx.startAmbience();
+      reset();
+      return;
+    }
+    if (badEndIdx < BAD_ENDING_PAGES.length - 1) {
+      badEndIdx++;
+      showBadEndLine();
+    }
+  }
+
+  function badEndSkip() {
+    Sfx.play('click');
+    badEndIdx = BAD_ENDING_PAGES.length - 1;
+    showBadEndLine();
+  }
+
+  function fitBadEndHeight() {
+    const el = $('badend-line');
+    if (!el) return;
+    el.style.minHeight = '52px';
+  }
+
+  function playBadEnding() {
+    S.busy = true;
+    $('backbtn').classList.add('hidden');
+
+    // Fade forest sounds & battle music to silence
+    Sfx.stopForest(2.4);
+
+    const overlay = $('badend');
+    overlay.classList.remove('hidden');
+    overlay.classList.add('darken-slow');
+
+    fitBadEndHeight();
+
+    badEndIdx = 0;
+    showBadEndLine();
+
+    // Attach click handlers — strictly manual advance on user click!
+    $('badend-next').onclick = badEndNext;
+    $('badend-line').onclick = badEndNext;
+    $('badend-skip').onclick = badEndSkip;
+  }
+  window.playBadEnding = playBadEnding;
+
   function introDone() {
     if (INTRO === ENDING) { $('intro').classList.add('hidden'); $('end').classList.remove('hidden'); Sfx.play('win'); return; }
     startGame();
@@ -1056,6 +1227,9 @@ const INTRO3 = [
   $('retry').onclick = () => { Sfx.init(); Sfx.duck(false); Sfx.play('click'); $('lose').classList.add('hidden'); $('backbtn').classList.remove('hidden'); reset(); };
 
   function exitToMenu() {
+    badEndingActive = false;
+    const be = $('badend');
+    if (be) { be.classList.add('hidden'); be.classList.remove('darken-slow'); }
     Sfx.play('click');
     clearInterval(S.timerId);
     endFocus();
